@@ -1,0 +1,11 @@
+# HTTPS entry point for production (docker-compose.prod.yml).
+# Caddy obtains and renews the Let's Encrypt certificate for SHARVAGYA_DOMAIN
+# automatically and redirects HTTP to HTTPS.
+{$SHARVAGYA_DOMAIN} {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	# Caddy replaces any client-sent X-Forwarded-For with the real client IP.
+	reverse_proxy nginx:80
+}

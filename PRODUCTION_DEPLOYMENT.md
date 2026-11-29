@@ -1,131 +1,214 @@
-# SHARVAGYA.AI Free-Tier Production Deployment
+# SHARVAGYA.AI — Production Deployment
 
-This runbook is for a 100% free-hosting setup.
+SHARVAGYA.AI runs as one Docker Compose stack on a single Linux server. Production uses the
+same `docker-compose.yml` as local development plus a small override,
+`docker-compose.prod.yml`, that adds HTTPS and removes development-only wiring.
 
-## Free Stack
+```
+Internet ──443/80──▶ Caddy (HTTPS, auto certificates)
+                       │
+                       ▼
+                     nginx (rate limits, security headers, CSP)
+                    ╱                ╲
+             frontend (Next.js)    backend (FastAPI) ──▶ PostgreSQL 16
+                                      │   ╲──────────▶ Redis 7
+                                      │
+                         Celery worker + beat (official feed sync every 2 min)
+                                      │
+                         Groq API (optional)  ·  Ollama llama3.2:3b (offline)
+```
 
-- Frontend: Vercel (Free)
-- Backend API: Render Web Service (Free)
-- Database + Auth: Supabase (Free)
-- Redis: Upstash Redis (Free)
+Only Caddy is reachable from the internet. Every other service listens on the private Docker
+network.
 
-## Important Reality (No Paid Plan)
+## What production changes
 
-- Cold starts can happen on free services.
-- Background workers are disabled in this free blueprint.
-- Automatic scheduled ingest/live-sync is disabled.
-- Manual sync from the Manage screen is the recommended mode.
+| | Local (`docker-compose.yml`) | Production (`+ docker-compose.prod.yml`) |
+|---|---|---|
+| Entry point | nginx on `http://localhost:8080` | Caddy on ports 80/443 with Let's Encrypt; nginx not published |
+| Backend / Celery code | Mounted from `./backend` | Baked into the image |
+| `APP_ENV` | `development` | `production` (API docs off, startup safety checks on) |
+| Client IP for rate limits | Direct connection | Real visitor IP from Caddy (`nginx/production/real-ip.conf`) |
+| Mailpit (test inbox) | `127.0.0.1:8025` | Internal only; use a real SMTP provider |
+| Restarts | Some services | All services `unless-stopped` |
 
-This gives the best stability possible under free limits.
+## 1. Server requirements
 
-## 1) Create Free Infrastructure
+- A Linux server (Ubuntu 22.04/24.04 or similar) with a public IP address.
+- Docker Engine with the Compose plugin **v2.24 or newer** (the override uses `!reset`).
+  Check with `docker compose version`.
+- Memory: roughly 8 GB RAM when the offline Ollama model is used; about 4 GB is enough when
+  Groq is the only AI engine. 20 GB of free disk space.
+- A domain name, for example `app.example.com`, with a DNS **A record** pointing to the server.
+- Firewall: allow inbound TCP 22 (SSH), 80 and 443, plus UDP 443 (HTTP/3). Block everything else.
 
-### 1.1 Supabase
+## 2. Get the code
 
-Create a project and collect:
+```bash
+git clone https://github.com/SHASHWAT-MISHRA-997/SHARVAGYA.AI.git
+cd SHARVAGYA.AI
+cp .env.example .env
+chmod 600 .env
+```
 
-- SUPABASE_URL
-- SUPABASE_JWT_ISSUER
-- Database URL (for app)
+## 3. Configure `.env`
 
-### 1.2 Upstash Redis
+`.env` holds every secret. It is git-ignored and excluded from Docker images. Never commit it
+or paste it anywhere.
 
-Create a Redis DB and copy:
+Generate strong values:
 
-- REDIS_URL
+```bash
+python3 -c "import secrets; print(secrets.token_urlsafe(64))"   # JWT_SECRET_KEY
+python3 -c "import secrets; print(secrets.token_urlsafe(32))"   # POSTGRES_PASSWORD, REDIS_PASSWORD
+```
 
-## 2) Deploy Backend (Render Free)
+Set at least these (replace `app.example.com` with your domain):
 
-Use Render Blueprint from repo root. It reads [render.yaml](render.yaml).
+| Variable | Production value |
+|---|---|
+| `SHARVAGYA_DOMAIN` | `app.example.com` |
+| `POSTGRES_PASSWORD` | Random value; use the same value inside `DATABASE_URL` and `DATABASE_URL_SYNC` |
+| `REDIS_PASSWORD` | Random value; use the same value inside `REDIS_URL` |
+| `JWT_SECRET_KEY` | Random 64+ character value |
+| `FRONTEND_URL` | `https://app.example.com` (used in password-reset emails; must be HTTPS) |
+| `ALLOWED_HOSTS` | `["app.example.com"]` (no `localhost`, `127.0.0.1` or `*`) |
+| `BACKEND_CORS_ORIGINS` | `["https://app.example.com"]` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Your email provider's SMTP settings |
+| `GOOGLE_CLIENT_ID`, `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Your Google OAuth client ID (same value in both) |
+| `GROQ_API_KEY` | Optional. Without it the assistant uses Ollama, then the local fallback |
+| `AI_CHAT_PROVIDER_ORDER` | `groq,ollama,local` (default) |
 
-Only one web service is created:
+In production the backend refuses to start if `JWT_SECRET_KEY` is still the placeholder,
+`APP_DEBUG` is true, `FRONTEND_URL` is not HTTPS, or `ALLOWED_HOSTS` contains a local or
+wildcard host. A failed start is shown in `docker compose logs backend`.
 
-- sharvagya-api
+The frontend always calls the API on its own domain (`/api/v1`, set in `docker-compose.yml`),
+so no frontend URL needs to be configured.
 
-### Required Environment Variables
+## 4. Google sign-in
 
-Set these in Render web service:
+In Google Cloud Console → **APIs & Services → Credentials**, open the OAuth 2.0 client and add
+`https://app.example.com` under **Authorized JavaScript origins**. Keep
+`http://localhost:8080` there too if you also run the app locally. Without this, Google
+rejects the sign-in with "The given origin is not allowed for the given client ID".
 
-- APP_ENV=production
-- APP_DEBUG=false
-- SQL_ECHO=false
-- API_V1_PREFIX=/api/v1
-- DATABASE_URL=<supabase async url>
-- DATABASE_URL_SYNC=<supabase sync url>
-- REDIS_URL=<upstash redis url>
-- JWT_SECRET_KEY=<strong random 64+ chars>
-- JWT_ALGORITHM=HS256
-- JWT_ACCESS_TOKEN_EXPIRE_MINUTES=1440
-- FRONTEND_URL=https://<your-vercel-domain>
-- BACKEND_CORS_ORIGINS=["https://<your-vercel-domain>"]
-- SUPABASE_URL=https://<project>.supabase.co
-- SUPABASE_JWT_ISSUER=https://<project>.supabase.co/auth/v1
-- SUPABASE_JWT_AUDIENCE=authenticated
-- AUTO_INGEST_ENABLED=false
-- LIVE_SYNC_AUTO_ENABLED=false
+The client ID is public and is compiled into the frontend at build time. If you change it,
+rebuild the frontend (step 8).
 
-Optional keys:
+## 5. Start the stack
 
-- GROQ_API_KEY
-- OPENROUTER_API_KEY
-- NVIDIA_API_KEY
-- SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+```
 
-### Backend Health Check
+The first start builds both images and creates the database tables automatically. Caddy
+requests the HTTPS certificate as soon as the domain resolves to the server, which usually
+takes a few seconds.
 
-- https://<render-api-domain>/api/v1/health
+To avoid repeating both `-f` flags, set them once per shell session:
 
-Expected:
+```bash
+export COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml
+docker compose ps
+```
 
-- status ok
+The commands below assume `COMPOSE_FILE` is set.
 
-## 3) Deploy Frontend (Vercel Free)
+## 6. Install the offline AI model
 
-Import repo on Vercel with root directory `frontend`.
+```bash
+docker compose exec ollama ollama pull llama3.2:3b
+```
 
-Set frontend env vars:
+This is needed once; the model is stored in the `ollama_data` volume. Skip it if you rely only
+on Groq; the assistant then falls back to its built-in answers when Groq is unavailable.
 
-- NEXT_PUBLIC_API_URL=https://<render-api-domain>/api/v1
-- NEXT_PUBLIC_WS_URL=wss://<render-api-domain>/api/v1/ws
-- NEXT_PUBLIC_SUPABASE_URL=https://<project>.supabase.co
-- NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<supabase publishable key>
+## 7. Verify
 
-Optional:
+```bash
+docker compose ps                                   # every service "running" / "healthy"
+curl -s https://app.example.com/api/v1/health       # {"status":"ok", ...}
+curl -sI http://app.example.com | head -3           # 308 redirect to HTTPS
+curl -sI https://app.example.com/login | grep -i strict-transport-security
+docker compose logs --tail=50 celery-worker         # feed sync running, no errors
+```
 
-- NEXT_PUBLIC_GOOGLE_CLIENT_ID
-- NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+Then in a browser:
 
-Deploy production.
+- [ ] Create an account, sign out, sign in again
+- [ ] Forgot password → email arrives → reset link works once only
+- [ ] Google sign-in completes
+- [ ] Dashboard shows live events within a few minutes; map tiles load
+- [ ] "Open official source" and "Open in Google Maps" open the correct pages
+- [ ] Language switch changes every page
+- [ ] AI assistant answers with sources
 
-## 4) Final Validation Checklist
+## 8. Update to a new version
 
-1. Open frontend URL and verify login page loads.
-2. Sign in and open dashboard pages.
-3. Verify events and alerts APIs load from backend.
-4. Verify forgot password flow through Supabase.
-5. Verify Manage page manual sync works.
+```bash
+git pull
+docker compose up -d --build
+docker image prune -f
+```
 
-## 5) What Is Disabled In Free Mode
+Data in the Postgres, Redis, Ollama and Caddy volumes is kept across updates.
 
-- Celery worker service
-- Celery beat scheduler
-- Automatic periodic ingest/live sync
+## 9. Backups
 
-If you need always-on background processing and no cold starts, paid plan is required.
+The database is the only data that cannot be recreated. Back it up daily:
 
-## 6) Troubleshooting
+```bash
+docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' \
+  > "backup-$(date +%F).dump"
+```
 
-### API/CORS issue
+Restore into a running stack:
 
-- Ensure BACKEND_CORS_ORIGINS contains exact Vercel URL JSON array.
-- Ensure NEXT_PUBLIC_API_URL points to Render API domain with `/api/v1`.
+```bash
+docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' \
+  < backup-YYYY-MM-DD.dump
+```
 
-### Login works but dashboard fails
+Keep backups off the server and keep `.env` with them in a safe place. Without the same
+`JWT_SECRET_KEY`, existing sessions are signed out, but no data is lost.
 
-- Verify JWT_SECRET_KEY is set and non-empty.
-- Verify Supabase issuer and audience values are correct.
+## 10. Operations
 
-### Forgot password email not delivered
+| Task | Command |
+|---|---|
+| Follow logs | `docker compose logs -f backend celery-worker` |
+| Restart one service | `docker compose restart backend` |
+| Stop everything | `docker compose down` (volumes are kept) |
+| Rotate a secret | Edit `.env`, then `docker compose up -d` |
+| Rotate the Groq key | Create a new key at console.groq.com, update `GROQ_API_KEY`, `docker compose up -d backend`, then delete the old key |
+| Disk usage | `docker system df` |
 
-- Check Supabase reset template and redirect URL.
-- Configure custom SMTP in Supabase for better Gmail/Outlook delivery.
+## 11. Security notes
+
+- Only Caddy is exposed. nginx adds the security headers and Content-Security-Policy, and rate
+  limits per visitor IP (API 30 req/s, sign-in 5 req/s). The backend adds its own Redis-backed
+  limits.
+- Postgres and Redis require passwords and are never published.
+- API docs (`/api/v1/docs`) are disabled in production.
+- The service worker caches only the offline page, never live data or API responses.
+- Run `pip-audit -r backend/requirements.txt` and `npm audit` in `frontend/` before each
+  release.
+
+## 12. Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| Browser shows a certificate error | DNS does not point to the server yet, or ports 80/443 are blocked. Check `docker compose logs caddy`. |
+| `backend` keeps restarting | A production safety check failed; read `docker compose logs backend`. |
+| `400 Invalid host header` | The domain is missing from `ALLOWED_HOSTS`. |
+| Everyone gets `429 Too Many Requests` | A proxy sits in front of nginx but the stack was started without `docker-compose.prod.yml`, so nginx sees one IP for all visitors. Start it with the override (step 5). |
+| Google sign-in fails with "origin is not allowed" | Add the domain to the OAuth client's JavaScript origins (step 4). |
+| Password-reset email never arrives | Wrong SMTP settings; check `docker compose logs backend`. |
+| Assistant answers slowly | Groq key missing or rate-limited, and Ollama runs on CPU. Add `GROQ_API_KEY` or use a server with more CPU cores. |
+| No events on the dashboard | `docker compose logs celery-worker celery-beat`; the server needs outbound HTTPS to the official feeds. |
+
+## Microsoft Store
+
+Once the app runs on its HTTPS domain it can be packaged for the Microsoft Store. See
+[`store/README.md`](store/README.md).
