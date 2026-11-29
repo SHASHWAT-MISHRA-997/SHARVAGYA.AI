@@ -1,0 +1,29 @@
+# Optional production add-on for a server where another reverse proxy (for
+# example the Caddy of a second app) already owns ports 80/443.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml \
+#                  -f docker-compose.shared-proxy.yml up -d
+#
+# * SHARVAGYA's own Caddy is not started.
+# * nginx joins the existing proxy's Docker network as "sharvagya-nginx", so
+#   that proxy can serve the domain with:  reverse_proxy sharvagya-nginx:80
+# * Ollama gets a memory cap so it cannot starve the other app.
+
+services:
+  caddy:
+    profiles: ["bundled-proxy"]
+
+  nginx:
+    networks:
+      default:
+      edge:
+        aliases:
+          - sharvagya-nginx
+
+  ollama:
+    mem_limit: 4g
+
+networks:
+  edge:
+    external: true
+    name: ${SHARVAGYA_EDGE_NETWORK:?Set SHARVAGYA_EDGE_NETWORK to the existing proxy network}
