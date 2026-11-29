@@ -179,23 +179,19 @@ GitHub → **Settings → Secrets and variables → Actions**:
 The `sha-<commit>` tag is unique to each commit; use it for `SHARVAGYA_VERSION` when you need
 an exact build. Date tags are overwritten by later pushes on the same day.
 
-**Manual.** Run on a development machine from a clean `master` checkout, with `docker login`
-done as the image owner. The frontend build compiles in `NEXT_PUBLIC_GOOGLE_CLIENT_ID` from
-`.env`.
+**Free, from your own PC (no GitHub Actions needed).** With Docker Desktop running and
+`docker login` done as the image owner, from a clean checkout:
 
-```bash
-V=$(date +%Y.%m.%d)
-docker compose build --pull backend frontend
-for t in latest "$V"; do
-  docker tag sharvagya-backend:local   shashwatmishra062/sharvagya-backend:$t
-  docker tag sharvagyaai-frontend      shashwatmishra062/sharvagya-frontend:$t
-  docker push shashwatmishra062/sharvagya-backend:$t
-  docker push shashwatmishra062/sharvagya-frontend:$t
-done
+```powershell
+.\scripts\publish-images.ps1 -DryRun   # build, test and secret-check only
+.\scripts\publish-images.ps1          # same, then push latest, yyyy.MM.dd and sha-<commit>
 ```
 
-Images never contain `.env` (both `.dockerignore` files exclude it). Check before pushing:
-`docker run --rm --entrypoint sh sharvagya-backend:local -c 'ls -a /app'`.
+The script builds both images, runs the backend tests inside the built image, refuses to
+continue if either image contains a `.env` file or a key-like value, pushes the three tags,
+and prints the Docker Hub digests. The frontend build reads `NEXT_PUBLIC_GOOGLE_CLIENT_ID`
+from `.env`. If Windows blocks the script, run it once with
+`powershell -ExecutionPolicy Bypass -File .\scripts\publish-images.ps1`.
 
 ## 10. Backups
 
