@@ -68,7 +68,7 @@ Set at least these (replace `app.example.com` with your domain):
 | Variable | Production value |
 |---|---|
 | `SHARVAGYA_DOMAIN` | `app.example.com` |
-| `SHARVAGYA_VERSION` | Image version to run, for example `2026.11.29`. Pin a version; `latest` is the default |
+| `SHARVAGYA_VERSION` | Image version to run, for example `2026.11.29` or `sha-ea5afed`. Pin a version; `latest` is the default |
 | `POSTGRES_PASSWORD` | Random value; use the same value inside `DATABASE_URL` and `DATABASE_URL_SYNC` |
 | `REDIS_PASSWORD` | Random value; use the same value inside `REDIS_URL` |
 | `JWT_SECRET_KEY` | Random 64+ character value |
@@ -165,8 +165,23 @@ set the previous `SHARVAGYA_VERSION` and run the same commands.
 
 ## 9. Publish a new version (maintainer)
 
-Run on a development machine from a clean `master` checkout, with `docker login` done as the
-image owner. The frontend build compiles in `NEXT_PUBLIC_GOOGLE_CLIENT_ID` from `.env`.
+**Automatic (GitHub Actions).** Every push to `master` runs the backend tests, then builds both
+images and pushes them to Docker Hub tagged `latest`, `YYYY.MM.DD` and `sha-<commit>`
+(`.github/workflows/docker-image.yml`). Pull requests only test and build. One-time setup in
+GitHub → **Settings → Secrets and variables → Actions**:
+
+| Kind | Name | Value |
+|---|---|---|
+| Secret | `DOCKERHUB_USERNAME` | `shashwatmishra062` |
+| Secret | `DOCKERHUB_TOKEN` | A Docker Hub access token with *Read & Write* scope (Docker Hub → Account settings → Personal access tokens). Never your password |
+| Variable | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | The public Google OAuth client ID compiled into the frontend |
+
+The `sha-<commit>` tag is unique to each commit; use it for `SHARVAGYA_VERSION` when you need
+an exact build. Date tags are overwritten by later pushes on the same day.
+
+**Manual.** Run on a development machine from a clean `master` checkout, with `docker login`
+done as the image owner. The frontend build compiles in `NEXT_PUBLIC_GOOGLE_CLIENT_ID` from
+`.env`.
 
 ```bash
 V=$(date +%Y.%m.%d)
