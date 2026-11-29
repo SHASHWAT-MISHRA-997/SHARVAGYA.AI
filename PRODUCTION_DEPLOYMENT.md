@@ -26,7 +26,7 @@ network.
 | | Local (`docker-compose.yml`) | Production (`+ docker-compose.prod.yml`) |
 |---|---|---|
 | Entry point | nginx on `http://localhost:8080` | Caddy on ports 80/443 with Let's Encrypt; nginx not published |
-| Backend / Celery code | Mounted from `./backend` | Baked into the image |
+| Backend / Celery / frontend | Built locally; backend code mounted from `./backend` | Published images `shashwatmishra062/sharvagya-backend` and `sharvagya-frontend` at `SHARVAGYA_VERSION`; nothing is built on the server |
 | `APP_ENV` | `development` | `production` (API docs off, startup safety checks on) |
 | Client IP for rate limits | Direct connection | Real visitor IP from Caddy (`nginx/production/real-ip.conf`) |
 | Mailpit (test inbox) | `127.0.0.1:8025` | Internal only; use a real SMTP provider |
@@ -68,6 +68,7 @@ Set at least these (replace `app.example.com` with your domain):
 | Variable | Production value |
 |---|---|
 | `SHARVAGYA_DOMAIN` | `app.example.com` |
+| `SHARVAGYA_VERSION` | Image version to run, for example `2026.11.29`. Pin a version; `latest` is the default |
 | `POSTGRES_PASSWORD` | Random value; use the same value inside `DATABASE_URL` and `DATABASE_URL_SYNC` |
 | `REDIS_PASSWORD` | Random value; use the same value inside `REDIS_URL` |
 | `JWT_SECRET_KEY` | Random 64+ character value |
@@ -93,16 +94,20 @@ In Google Cloud Console → **APIs & Services → Credentials**, open the OAuth 
 `http://localhost:8080` there too if you also run the app locally. Without this, Google
 rejects the sign-in with "The given origin is not allowed for the given client ID".
 
-The client ID is public and is compiled into the frontend at build time. If you change it,
-rebuild the frontend (step 8).
+The client ID is public and is compiled into the frontend image when it is built. The
+published `sharvagya-frontend` image contains the SHARVAGYA.AI client ID, so the
+`NEXT_PUBLIC_GOOGLE_CLIENT_ID` value in `.env` does not change it. To use a different
+client ID, build and push your own frontend image (step 9).
 
 ## 5. Start the stack
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 ```
 
-The first start builds both images and creates the database tables automatically. Caddy
+`pull` downloads the published images for `SHARVAGYA_VERSION`; nothing is compiled on the
+server. The first start creates the database tables automatically. Caddy
 requests the HTTPS certificate as soon as the domain resolves to the server, which usually
 takes a few seconds.
 
@@ -146,15 +151,38 @@ Then in a browser:
 
 ## 8. Update to a new version
 
+Set the new `SHARVAGYA_VERSION` in `.env`, then:
+
 ```bash
-git pull
-docker compose up -d --build
+git pull                     # nginx, Caddy and Compose files
+docker compose pull
+docker compose up -d
 docker image prune -f
 ```
 
-Data in the Postgres, Redis, Ollama and Caddy volumes is kept across updates.
+Data in the Postgres, Redis, Ollama and Caddy volumes is kept across updates. To roll back,
+set the previous `SHARVAGYA_VERSION` and run the same commands.
 
-## 9. Backups
+## 9. Publish a new version (maintainer)
+
+Run on a development machine from a clean `master` checkout, with `docker login` done as the
+image owner. The frontend build compiles in `NEXT_PUBLIC_GOOGLE_CLIENT_ID` from `.env`.
+
+```bash
+V=$(date +%Y.%m.%d)
+docker compose build --pull backend frontend
+for t in latest "$V"; do
+  docker tag sharvagya-backend:local   shashwatmishra062/sharvagya-backend:$t
+  docker tag sharvagyaai-frontend      shashwatmishra062/sharvagya-frontend:$t
+  docker push shashwatmishra062/sharvagya-backend:$t
+  docker push shashwatmishra062/sharvagya-frontend:$t
+done
+```
+
+Images never contain `.env` (both `.dockerignore` files exclude it). Check before pushing:
+`docker run --rm --entrypoint sh sharvagya-backend:local -c 'ls -a /app'`.
+
+## 10. Backups
 
 The database is the only data that cannot be recreated. Back it up daily:
 
@@ -173,7 +201,7 @@ docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTG
 Keep backups off the server and keep `.env` with them in a safe place. Without the same
 `JWT_SECRET_KEY`, existing sessions are signed out, but no data is lost.
 
-## 10. Operations
+## 11. Operations
 
 | Task | Command |
 |---|---|
@@ -184,7 +212,7 @@ Keep backups off the server and keep `.env` with them in a safe place. Without t
 | Rotate the Groq key | Create a new key at console.groq.com, update `GROQ_API_KEY`, `docker compose up -d backend`, then delete the old key |
 | Disk usage | `docker system df` |
 
-## 11. Security notes
+## 12. Security notes
 
 - Only Caddy is exposed. nginx adds the security headers and Content-Security-Policy, and rate
   limits per visitor IP (API 30 req/s, sign-in 5 req/s). The backend adds its own Redis-backed
@@ -195,7 +223,7 @@ Keep backups off the server and keep `.env` with them in a safe place. Without t
 - Run `pip-audit -r backend/requirements.txt` and `npm audit` in `frontend/` before each
   release.
 
-## 12. Troubleshooting
+## 13. Troubleshooting
 
 | Symptom | Cause and fix |
 |---|---|

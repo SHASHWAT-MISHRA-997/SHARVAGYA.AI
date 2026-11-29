@@ -1,7 +1,11 @@
 # Production override. Use together with the base file:
-#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 #
 # Differences from local development:
+#   * Backend, Celery and frontend use the published Docker Hub images
+#     (shashwatmishra062/sharvagya-*) at SHARVAGYA_VERSION instead of
+#     building on the server.
 #   * Caddy terminates HTTPS on ports 80/443 with automatic Let's Encrypt
 #     certificates; nginx is no longer published on the host.
 #   * Backend and Celery run the code baked into the image (no source mount).
@@ -19,6 +23,8 @@ services:
     ports: !reset []
 
   backend:
+    image: shashwatmishra062/sharvagya-backend:${SHARVAGYA_VERSION:-latest}
+    build: !reset null
     restart: unless-stopped
     volumes: !reset []
     environment:
@@ -27,6 +33,7 @@ services:
       TRUST_PROXY_HEADERS: "true"
 
   celery-worker:
+    image: shashwatmishra062/sharvagya-backend:${SHARVAGYA_VERSION:-latest}
     restart: unless-stopped
     volumes: !reset []
     environment:
@@ -34,11 +41,16 @@ services:
       APP_DEBUG: "false"
 
   celery-beat:
+    image: shashwatmishra062/sharvagya-backend:${SHARVAGYA_VERSION:-latest}
     restart: unless-stopped
     volumes: !reset []
     environment:
       APP_ENV: production
       APP_DEBUG: "false"
+
+  frontend:
+    image: shashwatmishra062/sharvagya-frontend:${SHARVAGYA_VERSION:-latest}
+    build: !reset null
 
   nginx:
     ports: !reset []
