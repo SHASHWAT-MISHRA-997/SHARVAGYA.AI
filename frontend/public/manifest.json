@@ -29,6 +29,10 @@
   "screenshots": [
     { "src": "/screenshots/overview.png", "sizes": "1920x1080", "type": "image/png", "form_factor": "wide", "label": "Global overview with live world map" },
     { "src": "/screenshots/events.png", "sizes": "1920x1080", "type": "image/png", "form_factor": "wide", "label": "Verified events with official sources" },
-    { "src": "/screenshots/analytics.png", "sizes": "1920x1080", "type": "image/png", "form_factor": "wide", "label": "Country Risk Index and trends" }
-  ]
+    { "src": "/screenshots/analytics.png", "sizes": "1920x1080", "type": "image/png", "form_factor": "wide", "label": "Country Risk Index and trends" },
+    { "src": "/screenshots/overview-narrow.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Global overview on a phone" },
+    { "src": "/screenshots/events-narrow.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Verified events on a phone" },
+    { "src": "/screenshots/analytics-narrow.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Country Risk Index on a phone" }
+  ],
+  "edge_side_panel": { "preferred_width": 480 }
 }
