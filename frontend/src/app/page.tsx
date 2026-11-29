@@ -1,39 +1,25 @@
-import Link from 'next/link';
-import { Globe } from 'lucide-react';
+'use client';
 
-import HomeRedirect from '@/components/HomeRedirect';
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import BrandMark from '@/components/BrandMark';
+import { hasSession } from '@/lib/session';
 
 export default function Home() {
+  const router = useRouter();
+
+  useEffect(() => {
+    router.replace(hasSession() ? '/dashboard' : '/login');
+  }, [router]);
+
   return (
-    <div className="auth-container">
-      <HomeRedirect />
-      <div className="auth-card" style={{ textAlign: 'center' }}>
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 14 }}>
-          <Globe size={42} style={{ color: 'var(--accent-indigo)' }} />
-        </div>
-        <h1 className="brand-wordmark brand-wordmark-auth">SHARVAGYA.AI</h1>
-        <p>Opening your workspace...</p>
-        <div
-          style={{
-            marginBottom: 20,
-            color: 'var(--text-secondary)',
-            fontSize: 14,
-          }}
-        >
-          Redirecting to login or dashboard.
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <Link href="/login" className="btn btn-primary">
-            Open Login
-          </Link>
-          <Link href="/dashboard" className="btn btn-ghost">
-            Open Dashboard
-          </Link>
-        </div>
-        <p style={{ marginTop: 20, fontSize: 12, color: 'var(--text-muted)' }}>
-          <Link href="/privacy">Privacy</Link>{' · '}<Link href="/support">Support</Link>
-        </p>
+    <main className="auth-container auth-simple" aria-busy="true">
+      <div className="auth-aurora" aria-hidden="true" />
+      <div style={{ display: 'grid', placeItems: 'center', gap: 16 }}>
+        <BrandMark size={56} />
+        <span className="brand-wordmark" style={{ fontSize: 24 }}>SHARVAGYA.AI</span>
+        <span className="spinner" style={{ color: 'var(--accent-cyan)' }} role="status" aria-label="Loading" />
       </div>
-    </div>
+    </main>
   );
 }

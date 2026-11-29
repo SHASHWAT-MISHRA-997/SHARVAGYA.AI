@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud - Watchlist Schemas
+SHARVAGYA.AI - Watchlist Schemas
 """
 
 from datetime import datetime

@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud — GDELT Data Ingestion
+SHARVAGYA.AI — GDELT Data Ingestion
 Fetches geopolitical events from the GDELT Project API.
 GDELT updates every 15 minutes with global event data.
 """

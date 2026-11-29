@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud — FastAPI Dependencies
+SHARVAGYA.AI — FastAPI Dependencies
 Common dependencies for route handlers: auth, DB session, org context.
 """
 
@@ -25,6 +25,12 @@ async def get_current_user(
 ) -> User:
     """Extract and validate the current user from JWT token."""
     payload = decode_access_token(credentials.credentials)
+    if payload.get("type") not in (None, "access"):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token type",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     user_id = payload.get("sub")
     if not user_id:
         raise HTTPException(

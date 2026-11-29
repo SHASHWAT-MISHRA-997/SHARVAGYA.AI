@@ -1,9 +1,12 @@
 """
-ORVANTA Cloud — FastAPI Application Entry Point
+SHARVAGYA.AI — FastAPI Application Entry Point
 """
 
+import asyncio
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+
+import httpx
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
@@ -15,6 +18,7 @@ from app.core.logging import setup_logging, get_logger
 from app.db.database import init_db, AsyncSessionLocal
 from app.websocket.manager import ws_manager
 from app.core.security import decode_access_token
+from app.core.rate_limit import api_limiter, enforce
 from app.models.user import User
 from app.models.organization import OrgMember
 from app.services.official_mode import reclassify_events_official_only
@@ -25,11 +29,25 @@ import app.models  # noqa: F401
 logger = get_logger(__name__)
 
 
+async def _warm_local_model() -> None:
+    """Load the offline model into memory at startup (no prompt is sent), so
+    the first question does not wait for a cold start."""
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(180.0, connect=5.0)) as client:
+            await client.post(
+                f"{settings.OLLAMA_BASE_URL.rstrip('/')}/api/generate",
+                json={"model": settings.OLLAMA_CHAT_MODEL, "keep_alive": -1},
+            )
+        logger.info("local_model_warm", model=settings.OLLAMA_CHAT_MODEL)
+    except Exception as exc:  # offline model is optional
+        logger.info("local_model_warmup_skipped", reason=str(exc)[:120])
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application startup and shutdown."""
     setup_logging()
-    logger.info("warops_starting", env=settings.APP_ENV)
+    logger.info("sharvagya_starting", env=settings.APP_ENV)
 
     if settings.APP_ENV == "production":
         if settings.JWT_SECRET_KEY.startswith("change-this-"):
@@ -53,9 +71,12 @@ async def lifespan(app: FastAPI):
             updated = await reclassify_events_official_only(db)
         logger.info("official_only_mode_applied", updated=updated)
 
+    warmup = asyncio.create_task(_warm_local_model())
+
     yield
 
-    logger.info("warops_shutdown")
+    warmup.cancel()
+    logger.info("sharvagya_shutdown")
 
 
 _is_production = settings.APP_ENV == "production"
@@ -78,8 +99,9 @@ app.add_middleware(
     allow_origins=settings.BACKEND_CORS_ORIGINS,
     allow_origin_regex=None if _is_production else r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-API-Key", "X-Requested-With"],
+    max_age=600,
 )
 
 
@@ -88,15 +110,25 @@ async def security_headers(request: Request, call_next):
     """Set baseline browser protections and reject unexpectedly large API bodies."""
     if request.url.path.startswith(settings.API_V1_PREFIX):
         content_length = request.headers.get("content-length")
-        if content_length and content_length.isdigit() and int(content_length) > 1_000_000:
+        if content_length and (not content_length.isdigit() or int(content_length) > 1_000_000):
             return JSONResponse(status_code=413, content={"detail": "Request body too large"})
+        if request.method != "OPTIONS" and not request.url.path.endswith("/health"):
+            try:
+                await enforce(api_limiter, request, "api")
+            except HTTPException as exc:
+                return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail}, headers=exc.headers)
 
     response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-    response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+    response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin-allow-popups")
+    response.headers.setdefault("Cross-Origin-Resource-Policy", "same-site")
+    if request.url.path.startswith(settings.API_V1_PREFIX):
+        # API responses carry private data: never cache them in shared caches.
+        response.headers.setdefault("Cache-Control", "no-store")
+        response.headers.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
     if _is_production:
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     return response
@@ -111,6 +143,7 @@ from app.api.organizations import router as organizations_router
 from app.api.developer import router as developer_router
 from app.api.watchlists import router as watchlists_router
 from app.api.chat import router as chat_router
+from app.api.intel import router as intel_router
 
 app.include_router(auth_router, prefix=settings.API_V1_PREFIX)
 app.include_router(events_router, prefix=settings.API_V1_PREFIX)
@@ -121,6 +154,7 @@ app.include_router(organizations_router, prefix=settings.API_V1_PREFIX)
 app.include_router(developer_router, prefix=settings.API_V1_PREFIX)
 app.include_router(watchlists_router, prefix=settings.API_V1_PREFIX)
 app.include_router(chat_router, prefix=settings.API_V1_PREFIX)
+app.include_router(intel_router, prefix=settings.API_V1_PREFIX)
 
 
 # ── Health Check ──
@@ -150,6 +184,8 @@ async def websocket_endpoint(websocket: WebSocket, org_id: str):
 
     try:
         payload = decode_access_token(token)
+        if payload.get("type") not in (None, "access"):
+            raise ValueError("not an access token")
         user_id = UUID(str(payload.get("sub")))
         requested_org_id = UUID(org_id)
     except Exception:
@@ -172,14 +208,26 @@ async def websocket_endpoint(websocket: WebSocket, org_id: str):
         await websocket.close(code=4003)
         return
 
-    await ws_manager.connect(websocket, org_id)
+    try:
+        await ws_manager.connect(websocket, org_id)
+    except RuntimeError:
+        return
     try:
         while True:
-            # Keep connection alive, listen for client messages
+            # Keep-alive only: clients never need to send real payloads, so
+            # oversized frames are treated as abuse and the socket is closed.
             data = await websocket.receive_text()
-            # Echo back as acknowledgement
-            await websocket.send_text(f'{{"type":"ack","message":"received"}}')
+            if len(data) > 4096:
+                await websocket.close(code=1009)
+                break
+            await websocket.send_text('{"type":"ack","message":"received"}')
     except WebSocketDisconnect:
+        pass
+    except Exception as exc:
+        logger.warning("websocket_error", error=str(exc))
+    finally:
+        # Always release the slot, also on unexpected errors, so dead sockets
+        # do not pile up and slow every broadcast.
         ws_manager.disconnect(websocket, org_id)
 
 

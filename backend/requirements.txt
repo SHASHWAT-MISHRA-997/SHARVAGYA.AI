@@ -1,7 +1,7 @@
 # FastAPI & Server
 fastapi==0.115.6
 uvicorn[standard]==0.34.0
-python-multipart==0.0.18
+python-multipart==0.0.31
 websockets==14.1
 
 # Database
@@ -12,13 +12,14 @@ psycopg2-binary==2.9.10
 alembic==1.14.0
 
 # Redis & Celery
-redis==5.2.1
-celery[redis]==5.4.0
+redis==6.4.0
+celery[redis]==5.7.0
+kombu==5.7.0
+packaging==26.3
 
 # Auth & Security
-python-jose[cryptography]==3.3.0
+PyJWT==2.15.1
 google-auth==2.38.0
-passlib[bcrypt]==1.7.4
 bcrypt==4.2.1
 pydantic[email]==2.10.3
 email-validator==2.2.0
@@ -30,20 +31,19 @@ pydantic-settings==2.7.0
 # Data Ingestion
 feedparser==6.0.11
 httpx==0.28.1
-aiohttp==3.11.11
-requests==2.32.3
+requests==2.33.0
 
 # Geolocation
-geopy==2.4.1
+geopy==2.5.0
 
 # Logging
 structlog==24.4.0
 
 # Email
-aiosmtplib==3.0.2
+aiosmtplib==5.1.2
 
 # Utilities
-python-dotenv==1.0.1
+python-dotenv==1.2.2
 tenacity==9.0.0
 
 # PDF Reports

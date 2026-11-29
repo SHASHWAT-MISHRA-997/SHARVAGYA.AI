@@ -31,8 +31,8 @@ Ensure every new client gets a fresh workspace with no inherited live/demo data.
 ## If Client Sees Old Data
 
 1. In browser storage, remove:
-   - `warops_token`
-   - `warops_user`
+   - `sharvagya_token`
+   - `sharvagya_user`
 2. Hard refresh and re-login via Google.
 3. If data still appears, admin opens Settings and clicks `Clear All Workspace Data`.
 

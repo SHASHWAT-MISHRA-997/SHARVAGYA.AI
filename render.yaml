@@ -39,9 +39,3 @@ services:
         value: "false"
       - key: LIVE_SYNC_AUTO_INTERVAL_SECONDS
         value: "300"
-      - key: SUPABASE_URL
-        sync: false
-      - key: SUPABASE_JWT_ISSUER
-        sync: false
-      - key: SUPABASE_JWT_AUDIENCE
-        value: authenticated

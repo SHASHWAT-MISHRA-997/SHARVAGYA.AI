@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud - Live sync schemas
+SHARVAGYA.AI - Live sync schemas
 """
 
 from datetime import datetime

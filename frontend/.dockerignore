@@ -5,3 +5,8 @@ out/
 npm-debug.log*
 .git
 .gitignore
+# Never bake secrets into images
+.env
+.env.*
+!.env.example
+*.tsbuildinfo

@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud - Watchlist Model
+SHARVAGYA.AI - Watchlist Model
 Stores saved filter combinations that can trigger alert matches.
 """
 

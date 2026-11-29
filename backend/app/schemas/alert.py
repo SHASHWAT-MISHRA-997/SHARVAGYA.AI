@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud — Alert Schemas
+SHARVAGYA.AI — Alert Schemas
 """
 
 from pydantic import BaseModel, Field

@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud — Automation Engine
+SHARVAGYA.AI — Automation Engine
 Trigger-based automation system that fires actions based on risk thresholds.
 """
 

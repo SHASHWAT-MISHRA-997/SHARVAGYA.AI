@@ -5,9 +5,10 @@ from app.models.event import Event
 from app.models.risk_score import RiskScore
 from app.models.alert import Alert
 from app.models.watchlist import Watchlist
+from app.models.chat import ChatMemory, ChatMessage
 
 __all__ = [
     "User", "Organization", "OrgMember",
     "Event", "RiskScore", "Alert",
-    "Watchlist",
+    "Watchlist", "ChatMessage", "ChatMemory",
 ]

@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud — Events API Routes
+SHARVAGYA.AI — Events API Routes
 """
 
 from fastapi import APIRouter, Depends, HTTPException, Query

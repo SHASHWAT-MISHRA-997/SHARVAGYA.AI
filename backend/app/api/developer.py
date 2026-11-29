@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud - Developer management routes
+SHARVAGYA.AI - Developer management routes
 """
 
 from collections import OrderedDict
@@ -34,7 +34,7 @@ def _ensure_developer_access(user: User) -> None:
 
 
 def _archived_email(user_id: UUID) -> str:
-    return f"archived+{user_id.hex[:12]}@warops.invalid"
+    return f"archived+{user_id.hex[:12]}@sharvagya.invalid"
 
 
 def _archived_username(user_id: UUID) -> str:
@@ -42,7 +42,9 @@ def _archived_username(user_id: UUID) -> str:
 
 
 def _is_archived_user(user: User) -> bool:
-    return user.email.endswith("@warops.invalid") and user.username.startswith("archived_")
+    # Also recognise accounts archived before the rename from WarOps.
+    archived_email = user.email.endswith("@sharvagya.invalid") or user.email.endswith("@warops" + ".invalid")
+    return archived_email and user.username.startswith("archived_")
 
 
 def _release_user_identity(user: User) -> bool:

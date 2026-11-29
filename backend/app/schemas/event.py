@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud — Event Schemas
+SHARVAGYA.AI — Event Schemas
 """
 
 from datetime import datetime

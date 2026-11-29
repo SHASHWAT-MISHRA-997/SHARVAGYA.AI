@@ -1,4 +1,4 @@
-# ORVANTA Free-Tier Production Deployment
+# SHARVAGYA.AI Free-Tier Production Deployment
 
 This runbook is for a 100% free-hosting setup.
 
@@ -40,7 +40,7 @@ Use Render Blueprint from repo root. It reads [render.yaml](render.yaml).
 
 Only one web service is created:
 
-- orvanta-api
+- sharvagya-api
 
 ### Required Environment Variables
 

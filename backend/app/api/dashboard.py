@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud — Dashboard API Routes
+SHARVAGYA.AI — Dashboard API Routes
 Aggregated statistics for the dashboard view.
 """
 

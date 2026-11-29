@@ -1,53 +1,39 @@
 import axios from 'axios';
-
-const DEFAULT_API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+import { clearSession, getToken } from '@/lib/session';
 
 function normalizeApiUrl(url: string) {
   return url.trim().replace(/\/+$/, '');
 }
 
+/**
+ * The API is served from the same origin under /api/v1 (nginx routes it),
+ * so the default is a relative path that works on any domain. Only the
+ * Next.js dev server (port 3000) talks to the backend port directly.
+ */
 function resolveApiUrl(): string {
-  // If an explicit API URL is configured in environment variables, always honor it.
-  if (process.env.NEXT_PUBLIC_API_URL) {
-    return normalizeApiUrl(process.env.NEXT_PUBLIC_API_URL);
+  const configured = process.env.NEXT_PUBLIC_API_URL;
+  if (typeof window !== 'undefined' && window.location.port === '3000' && (!configured || configured.startsWith('/'))) {
+    return `${window.location.protocol}//${window.location.hostname}:8000/api/v1`;
   }
-
-  if (typeof window === 'undefined') {
-    return normalizeApiUrl(DEFAULT_API_URL);
-  }
-
-  const hostname = window.location.hostname;
-  const isLocalhost = hostname === 'localhost' || hostname === '127.0.0.1';
-
-  if (!isLocalhost) {
-    return normalizeApiUrl(`${window.location.origin}/api/v1`);
-  }
-
-  if (window.location.port === '8080') {
-    return `${window.location.origin.replace(/\/$/, '')}/api/v1`;
-  }
-
-  return `${window.location.protocol}//${hostname}:8000/api/v1`;
+  return normalizeApiUrl(configured || '/api/v1');
 }
 
-const apiBaseUrl = resolveApiUrl();
-
 const api = axios.create({
-  baseURL: apiBaseUrl,
+  baseURL: resolveApiUrl(),
   headers: { 'Content-Type': 'application/json' },
-  timeout: 15000,
+  timeout: 20000,
 });
 
-// JWT interceptor
 api.interceptors.request.use((config) => {
-  if (typeof window !== 'undefined') {
-    const token = localStorage.getItem('warops_token');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
+  const token = getToken();
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
 });
+
+const AUTH_ENDPOINTS = ['/auth/login', '/auth/register', '/auth/google', '/auth/forgot-password', '/auth/reset-password'];
+const AUTH_PAGES = ['/login', '/register', '/forgot-password', '/reset-password'];
 
 api.interceptors.response.use(
   (res) => res,
@@ -55,27 +41,14 @@ api.interceptors.response.use(
     const status = err.response?.status;
     const detail = err.response?.data?.detail;
     const requestUrl = String(err.config?.url || '');
+    const isAuthRequest = AUTH_ENDPOINTS.some((path) => requestUrl.includes(path));
+    const sessionInvalid = status === 401 || (status === 403 && typeof detail === 'string' && detail.toLowerCase().includes('disabled'));
 
-    // Never redirect to login if the failing request is itself an authentication attempt
-    const isAuthRequest = requestUrl.includes('/auth/login') ||
-      requestUrl.includes('/auth/register') ||
-      requestUrl.includes('/auth/google') ||
-      requestUrl.includes('/auth/clerk') ||
-      requestUrl.includes('/auth/supabase') ||
-      requestUrl.includes('/auth/forgot-password') ||
-      requestUrl.includes('/auth/reset-password');
-
-    if (typeof window !== 'undefined') {
-      const isAlreadyOnAuthPage = window.location.pathname.startsWith('/login') ||
-        window.location.pathname.startsWith('/register') ||
-        window.location.pathname.startsWith('/forgot-password') ||
-        window.location.pathname.startsWith('/reset-password');
-
-      if ((status === 401 || (status === 403 && typeof detail === 'string' && detail.toLowerCase().includes('disabled'))) && !isAuthRequest) {
-        localStorage.removeItem('warops_token');
-        if (!isAlreadyOnAuthPage) {
-          window.location.href = '/login';
-        }
+    if (typeof window !== 'undefined' && sessionInvalid && !isAuthRequest) {
+      clearSession();
+      if (!AUTH_PAGES.some((page) => window.location.pathname.startsWith(page))) {
+        const next = encodeURIComponent(window.location.pathname);
+        window.location.replace(`/login?next=${next}`);
       }
     }
 
@@ -85,16 +58,10 @@ api.interceptors.response.use(
 
 // Auth
 export const authAPI = {
-  register: (data: any) => api.post('/auth/register', data),
-  login: (data: any) => api.post('/auth/login', data),
+  register: (data: { email: string; username: string; password: string; org_name: string; full_name?: string }) =>
+    api.post('/auth/register', data),
+  login: (data: { email: string; password: string }) => api.post('/auth/login', data),
   loginWithGoogle: (data: { credential: string }) => api.post('/auth/google', data),
-  loginWithClerk: (data: { clerk_token: string; email?: string; full_name?: string }) => api.post('/auth/clerk', data),
-  loginWithSupabase: (data: {
-    access_token: string;
-    username?: string;
-    full_name?: string;
-    org_name?: string;
-  }) => api.post('/auth/supabase', data),
   forgotPassword: (data: { email: string }) => api.post('/auth/forgot-password', data),
   resetPassword: (data: { token: string; new_password: string }) => api.post('/auth/reset-password', data),
   me: () => api.get('/auth/me'),
@@ -148,13 +115,19 @@ export const developerAPI = {
   clearReleasedUsers: () => api.delete('/developer/users/released'),
 };
 
+export const intelAPI = {
+  countries: () => api.get('/intel/countries'),
+};
+
 export const assistantAPI = {
-  chat: (data: {
-    message: string;
-    history?: Array<{ role: 'user' | 'assistant'; content: string }>;
-    client_now_iso?: string;
-    client_tz_offset_minutes?: number;
-  }) => api.post('/chat', data),
+  // Local AI models can take a while on CPU; allow up to 2 minutes per reply.
+  chat: (data: { message: string; client_now_iso?: string; client_tz_offset_minutes?: number; language?: string }) =>
+    api.post('/chat', data, { timeout: 120000 }),
+  history: () => api.get('/chat/history'),
+  clearHistory: () => api.delete('/chat/history'),
+  memory: () => api.get('/chat/memory'),
+  deleteMemory: (id: string) => api.delete(`/chat/memory/${encodeURIComponent(id)}`),
+  clearMemory: () => api.delete('/chat/memory'),
 };
 
 export default api;

@@ -354,35 +354,6 @@ export type LiveNewsAuthenticity = {
   reason: string;
 };
 
-export function classifyLiveNewsAuthenticity(
-  event: Pick<EventRecord, 'source' | 'source_url' | 'raw_data' | 'source_status' | 'source_domain' | 'source_status_reason' | 'confidence'>
-): LiveNewsAuthenticity {
-  const trust = classifySourceTrust(event);
-  const confidence = safeNumber(event.confidence) ?? 0;
-  const hasSourceLink = Boolean(toText(event.source_url));
-
-  if (trust.status === 'official') {
-    return {
-      verdict: 'likely_genuine',
-      label: 'Likely Genuine',
-      reason: trust.reason || 'Official source verification passed',
-    };
-  }
-
-  if (!hasSourceLink && confidence < 50) {
-    return {
-      verdict: 'possibly_misleading',
-      label: 'Possibly Misleading',
-      reason: 'No source link and low confidence; treat as potentially unreliable until verified',
-    };
-  }
-
-  return {
-    verdict: 'needs_review',
-    label: 'Needs Verification',
-    reason: trust.reason || 'Insufficient official evidence; verify source before acting',
-  };
-}
 
 export function formatDateTime(value?: string | Date | null): string {
   if (!value) return 'Not available';
@@ -471,40 +442,33 @@ export function formatLocation(event: Pick<EventRecord, 'city' | 'region' | 'cou
   return parts.join(', ');
 }
 
-function composeSearchQuery(event: Pick<EventRecord, 'title' | 'city' | 'region' | 'country' | 'raw_data'>): string {
-  const location = formatLocation(event);
-  return [sanitizeStoredText(event.title), location]
-    .filter((part) => part && part !== 'Location not available')
-    .join(' ')
-    .trim();
+
+/** Google Maps link that drops a pin on the exact point (never a guess). */
+export function buildCoordinateMapsUrl(latitude: number, longitude: number, zoom = 7): string | null {
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
+  const point = `${latitude.toFixed(5)},${longitude.toFixed(5)}`;
+  return `https://www.google.com/maps/place/${point}/@${point},${zoom}z`;
 }
 
+/**
+ * Exact coordinates -> pin on that point. Otherwise only a real stored place
+ * name (city/region/country) is searched. The event title is never sent to
+ * Maps, because a headline is not a location and produced wrong places.
+ */
 export function buildGoogleMapsUrl(event: Pick<EventRecord, 'title' | 'latitude' | 'longitude' | 'city' | 'region' | 'country' | 'raw_data'>): string | null {
   const coordinates = getEventCoordinates(event);
   if (coordinates.latitude !== null && coordinates.longitude !== null) {
-    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${coordinates.latitude},${coordinates.longitude}`)}`;
+    return buildCoordinateMapsUrl(coordinates.latitude, coordinates.longitude);
   }
-
-  const query = [formatLocation(event), toText(event.title)]
-    .filter((part) => part && part !== 'Location not available')
-    .join(' ')
-    .trim();
-  if (query) {
-    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+  const place = formatLocation(event);
+  if (place && place !== 'Location not available') {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`;
   }
-
   return null;
 }
 
-export function buildGoogleNewsUrl(event: Pick<EventRecord, 'title' | 'city' | 'region' | 'country' | 'raw_data'>): string {
-  const query = composeSearchQuery(event);
-  return `https://news.google.com/search?q=${encodeURIComponent(query)}`;
-}
 
-export function buildTranslateUrl(text: string, targetLanguage: string): string {
-  const safeText = sanitizeStoredText(text) || text;
-  return `https://translate.google.com/?sl=auto&tl=${encodeURIComponent(targetLanguage)}&text=${encodeURIComponent(safeText)}&op=translate`;
-}
 
 export function inferInterestCategories(event: Pick<EventRecord, 'title' | 'description' | 'event_type' | 'source' | 'raw_data'>): InterestCategory[] {
   const raw = getRawObject(event.raw_data);
@@ -526,20 +490,7 @@ export function inferInterestCategories(event: Pick<EventRecord, 'title' | 'desc
   return matched.length > 0 ? Array.from(new Set(matched)) : ['other'];
 }
 
-export function buildGoogleSearchUrl(event: Pick<EventRecord, 'title' | 'city' | 'region' | 'country' | 'raw_data'>): string {
-  const query = composeSearchQuery(event);
-  return `https://www.google.com/search?q=${encodeURIComponent(query)}`;
-}
 
-export function buildYouTubeSearchUrl(event: Pick<EventRecord, 'title' | 'city' | 'region' | 'country' | 'raw_data'>): string {
-  const title = sanitizeStoredText(event.title);
-  const location = formatLocation(event);
-  const query = [title ? `"${title}"` : '', location !== 'Location not available' ? location : '']
-    .filter(Boolean)
-    .join(' ')
-    .trim() || composeSearchQuery(event);
-  return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
-}
 
 export function getHostname(url?: string | null): string {
   const value = toText(url);

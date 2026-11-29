@@ -1,9 +1,11 @@
 """
-ORVANTA Cloud — Ingestion Celery Tasks
+SHARVAGYA.AI — Ingestion Celery Tasks
 Periodic tasks for data ingestion from external sources.
 """
 
 import asyncio
+
+from app.db.database import engine as async_engine
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -32,7 +34,12 @@ def _run_async(coro):
     try:
         return loop.run_until_complete(coro)
     finally:
-        loop.close()
+        # Pooled asyncpg connections are bound to this loop; close them before
+        # the loop dies so the next task (new loop) never reuses a dead one.
+        try:
+            loop.run_until_complete(async_engine.dispose())
+        finally:
+            loop.close()
 
 
 def _store_events(events_data: list, source: str):

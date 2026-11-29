@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud — Event Service
+SHARVAGYA.AI — Event Service
 CRUD operations for geopolitical events.
 """
 

@@ -6,87 +6,95 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   LayoutDashboard, AlertTriangle, BarChart3,
-  LogOut, Globe, Info, Menu, X,
+  LogOut, Info, Menu, X,
   MapPinned, SlidersHorizontal,
 } from 'lucide-react';
 import ThemeToggle from '@/components/ThemeToggle';
 import AssistantWidget from '@/components/AssistantWidget';
+import BrandMark from '@/components/BrandMark';
+import { useI18n } from '@/lib/i18n';
+import { LanguageSelect } from '@/components/LanguagePicker';
+import { clearSession, getStoredUser, hasSession } from '@/lib/session';
 
 const navItems = [
-  { href: '/dashboard/about', label: 'About', icon: Info },
-  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/dashboard/events', label: 'Events', icon: MapPinned },
-  { href: '/dashboard/alerts', label: 'Alerts', icon: AlertTriangle },
-  { href: '/dashboard/analytics', label: 'Analytics', icon: BarChart3 },
-  { href: '/dashboard/manage', label: 'Manage', icon: SlidersHorizontal },
-];
+  { href: '/dashboard', key: 'nav.dashboard', icon: LayoutDashboard },
+  { href: '/dashboard/events', key: 'nav.events', icon: MapPinned },
+  { href: '/dashboard/alerts', key: 'nav.alerts', icon: AlertTriangle },
+  { href: '/dashboard/analytics', key: 'nav.analytics', icon: BarChart3 },
+  { href: '/dashboard/manage', key: 'nav.manage', icon: SlidersHorizontal },
+  { href: '/dashboard/about', key: 'nav.about', icon: Info },
+] as const;
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { t } = useI18n();
   const [orgName, setOrgName] = useState('');
+  const [authorized, setAuthorized] = useState(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
 
   useEffect(() => {
-    const token = localStorage.getItem('warops_token');
-    if (!token) {
-      router.replace('/login');
+    // Gate the whole dashboard: nothing renders (and no API call fires)
+    // until a session is confirmed, so signed-out users never see a flash.
+    if (!hasSession()) {
+      router.replace(`/login?next=${encodeURIComponent(pathname || '/dashboard')}`);
       return;
     }
-    const userData = localStorage.getItem('warops_user');
-    if (userData) {
-      try {
-        const user = JSON.parse(userData);
-        setOrgName(user.organization?.name || 'SHARVAGYA.AI');
-      } catch {
-        setOrgName('SHARVAGYA.AI');
-      }
-    } else {
-      setOrgName('SHARVAGYA.AI');
-    }
-  }, [router]);
+    const stored = getStoredUser();
+    setOrgName(stored?.organization?.name || 'SHARVAGYA.AI');
+    setAuthorized(true);
+  }, [router, pathname]);
 
   useEffect(() => {
     setIsMobileNavOpen(false);
   }, [pathname]);
 
+  useEffect(() => {
+    if (!isMobileNavOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setIsMobileNavOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isMobileNavOpen]);
+
   const handleLogout = () => {
-    localStorage.removeItem('warops_token');
-    localStorage.removeItem('warops_user');
-    window.location.href = '/login';
+    clearSession();
+    router.replace('/login');
   };
 
   const renderNav = () => (
     <>
       <nav className="sidebar-nav">
-        {navItems.map(({ href, label, icon: Icon }) => (
+        {navItems.map(({ href, key, icon: Icon }) => (
           <Link
             key={href}
             href={href}
             className={`nav-item${pathname === href ? ' active' : ''}`}
+            aria-current={pathname === href ? 'page' : undefined}
           >
             <Icon size={18} />
-            {label}
+            {t(key)}
           </Link>
         ))}
       </nav>
 
       <div className="sidebar-footer">
+        <LanguageSelect />
         <div className="sidebar-org-row">
           <span className="sidebar-org-name">{orgName}</span>
           <ThemeToggle />
         </div>
 
         <button
+          type="button"
           onClick={handleLogout}
           className="nav-item"
-          style={{ width: '100%', border: 'none', background: 'transparent' }}
+          style={{ width: '100%', background: 'transparent', font: 'inherit' }}
         >
           <LogOut size={18} />
-          Sign Out
+          {t('nav.signOut')}
         </button>
         <div className="sidebar-credit">
-          Made by{' '}
+          {t('nav.madeBy')}{' '}
           <a
             href="https://www.linkedin.com/in/sm980/"
             target="_blank"
@@ -99,11 +107,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     </>
   );
 
+  if (!authorized) {
+    return (
+      <div className="auth-container auth-simple" aria-busy="true">
+        <span className="spinner" style={{ color: 'var(--accent-cyan)', width: 28, height: 28 }} role="status" aria-label="Loading workspace" />
+      </div>
+    );
+  }
+
   return (
     <div>
-      <aside className="sidebar">
+      <aside className="sidebar" aria-label="Main navigation">
         <div className="sidebar-logo">
-          <Globe size={28} style={{ color: '#6366f1' }} />
+          <BrandMark size={38} />
           <h1 className="brand-wordmark">SHARVAGYA.AI</h1>
         </div>
         {renderNav()}
@@ -111,7 +127,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
       <header className="mobile-header">
         <div className="mobile-header-brand">
-          <Globe size={24} style={{ color: '#6366f1' }} />
+          <BrandMark size={34} />
           <div>
             <strong className="brand-wordmark">SHARVAGYA.AI</strong>
             <span>{orgName}</span>
@@ -140,6 +156,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           >
             <motion.aside
               className="mobile-nav-panel"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Navigation"
               initial={{ x: -320 }}
               animate={{ x: 0 }}
               exit={{ x: -320 }}
@@ -148,7 +167,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             >
               <div className="mobile-nav-header">
                 <div className="sidebar-logo" style={{ marginBottom: 0, padding: 0 }}>
-                  <Globe size={24} style={{ color: '#6366f1' }} />
+                  <BrandMark size={34} />
                   <h1 className="brand-wordmark" style={{ fontSize: 18 }}>SHARVAGYA.AI</h1>
                 </div>
                 <button

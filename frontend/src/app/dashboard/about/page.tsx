@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useI18n } from '@/lib/i18n';
 import { motion } from 'framer-motion';
 import {
   Info, ShieldCheck, LineChart,
@@ -30,11 +31,12 @@ const automationItems = [
 ];
 
 export default function AboutPage() {
+  const { t } = useI18n();
   return (
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">About SHARVAGYA.AI</h1>
+          <h1 className="page-title">{t('about.title')}</h1>
           <p className="page-subtitle">Clear product overview and trust guidance for operations workspace usage.</p>
         </div>
       </div>

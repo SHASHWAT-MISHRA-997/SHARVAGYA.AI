@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud — Risk Schemas
+SHARVAGYA.AI — Risk Schemas
 """
 
 from pydantic import BaseModel, Field

@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud — Risk Engine
+SHARVAGYA.AI — Risk Engine
 Core risk scoring algorithm with configurable weights and time decay.
 
 Risk Score = (Severity × Confidence × Proximity) × Supply Chain Weight × Time Decay × Region Weight

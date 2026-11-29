@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud — Database Setup
+SHARVAGYA.AI — Database Setup
 Async SQLAlchemy engine and session management.
 """
 
@@ -13,7 +13,7 @@ def _resolve_database_url() -> str:
         try:
             import asyncpg  # noqa: F401
         except ImportError:
-            return "sqlite+aiosqlite:///./warops.db"
+            return "sqlite+aiosqlite:///./sharvagya.db"
     return url
 
 

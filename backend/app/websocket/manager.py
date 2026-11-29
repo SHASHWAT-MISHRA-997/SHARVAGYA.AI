@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud — WebSocket Connection Manager
+SHARVAGYA.AI — WebSocket Connection Manager
 Manages WebSocket connections per organization for real-time alerts.
 """
 
@@ -10,6 +10,8 @@ from app.core.logging import get_logger
 
 logger = get_logger(__name__)
 
+MAX_CONNECTIONS_PER_ORG = 200
+
 
 class ConnectionManager:
     """Manages WebSocket connections grouped by organization."""
@@ -19,6 +21,9 @@ class ConnectionManager:
 
     async def connect(self, websocket: WebSocket, org_id: str):
         """Accept a new WebSocket connection."""
+        if len(self.active_connections.get(org_id, ())) >= MAX_CONNECTIONS_PER_ORG:
+            await websocket.close(code=1013)
+            raise RuntimeError("too many websocket connections for organization")
         await websocket.accept()
         if org_id not in self.active_connections:
             self.active_connections[org_id] = set()
@@ -41,14 +46,15 @@ class ConnectionManager:
         dead_connections = set()
         payload = json.dumps(message)
 
-        for ws in self.active_connections[org_id]:
+        # Snapshot: sockets can connect/disconnect while we await send_text.
+        for ws in list(self.active_connections.get(org_id, ())):
             try:
                 await ws.send_text(payload)
             except Exception:
                 dead_connections.add(ws)
 
         for ws in dead_connections:
-            self.active_connections[org_id].discard(ws)
+            self.disconnect(ws, org_id)
 
     async def broadcast_all(self, message: dict):
         """Broadcast to all connected clients across all orgs."""

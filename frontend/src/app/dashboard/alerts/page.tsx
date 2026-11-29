@@ -1,14 +1,18 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useI18n } from '@/lib/i18n';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { alertsAPI, eventsAPI } from '@/lib/api';
+import { safeExternalUrl } from '@/lib/safe-url';
+import { hasSession } from '@/lib/session';
 import { AlertTriangle, Bell, CheckCircle, RefreshCw, ExternalLink, Trash2 } from 'lucide-react';
 import { formatDateTime, sanitizeStoredText } from '@/lib/event-utils';
 import { getLiveUiPreferences } from '@/lib/live-ui-preferences';
 
 export default function AlertsPage() {
+  const { t } = useI18n();
   const [alerts, setAlerts] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
   const [activeCount, setActiveCount] = useState(0);
@@ -21,7 +25,7 @@ export default function AlertsPage() {
   const [refreshSeconds, setRefreshSeconds] = useState(15);
 
   const loadAlerts = useCallback(async (sync = false, force = false) => {
-    if (typeof window !== 'undefined' && !localStorage.getItem('warops_token')) {
+    if (!hasSession()) {
       setLoading(false);
       return;
     }
@@ -113,10 +117,8 @@ export default function AlertsPage() {
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Alerts</h1>
-          <p className="page-subtitle">
-            {activeCount} active alerts | {total} total | {autoRefreshEnabled ? `auto-refresh ${refreshSeconds}s` : 'auto-refresh paused'}
-          </p>
+          <h1 className="page-title">{t('alerts.title')}</h1>
+          <p className="page-subtitle">{t('alerts.subtitle')} · {activeCount} / {total}</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button className="btn btn-ghost" onClick={() => void loadAlerts(false)} disabled={loading}>
@@ -232,9 +234,9 @@ export default function AlertsPage() {
                     {formatDateTime(alert.created_at)}
                   </td>
                   <td>
-                    {alert.source_url ? (
+                    {safeExternalUrl(alert.source_url) ? (
                       <a
-                        href={alert.source_url}
+                        href={safeExternalUrl(alert.source_url)!}
                         target="_blank"
                         rel="noopener noreferrer"
                         style={{ color: 'var(--accent-indigo)', display: 'flex', alignItems: 'center', gap: 4, fontSize: 12 }}

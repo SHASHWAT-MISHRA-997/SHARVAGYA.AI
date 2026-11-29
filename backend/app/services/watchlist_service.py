@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud - Watchlist Service
+SHARVAGYA.AI - Watchlist Service
 Saved filters that create alert matches from official stored events.
 """
 

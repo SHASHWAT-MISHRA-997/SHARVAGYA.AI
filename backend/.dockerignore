@@ -10,3 +10,8 @@ celerybeat-schedule
 *.log
 .git
 .gitignore
+# Never bake secrets into images
+.env
+.env.*
+!.env.example
+tests/

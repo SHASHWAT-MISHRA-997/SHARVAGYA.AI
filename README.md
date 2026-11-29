@@ -1,253 +1,142 @@
-# ORVANTA AI(SHARVAGYA.AI)
+# SHARVAGYA.AI
 
-Operational Risk Visibility, Analysis, Notification, Triage, and Automation.
+**Verified global risk intelligence.** SHARVAGYA.AI monitors official sources in real time, turns them into events, risk scores and alerts, and includes an AI assistant that cites its sources and never invents links.
 
-ORVANTA AI is a full-stack geopolitical risk intelligence platform for teams that need live monitoring, alerting, analytics, and operational response workflows in one place.
+Its core rule: **trust is decided by the real website domain, never by a name.** Any site can call itself "UN News" or "Reuters". Only `news.un.org` and `reuters.com` are treated as those sources. Look-alike and phishing domains (`reuters-news.co`, `cisa-gov.com`, `bbc.co.uk.evil.net`, punycode homographs, `https://real.site@evil.com` tricks) are detected and blocked before they reach the user.
 
-## Why ORVANTA AI(SHARVAGYA.AI)
+## Product tour
 
-- Live risk monitoring from multiple feeds
-- Clean dashboard for non-technical and technical users
-- Alert pipeline with acknowledgment and resolution actions
-- Analytics view for trends and replay windows
-- Manage console for sync controls and workspace operations
-- Built-in AI assistant for guided actions and context help
+| | |
+|---|---|
+| ![Sign in](docs/figures/01-login.png) | ![Create account](docs/figures/02-register.png) |
+| **Sign in:** Google or email | **Create account** |
+| ![Dashboard](docs/figures/04-dashboard-home.png) | ![Events](docs/figures/05-events.png) |
+| **Dashboard** | **Events and live map** |
+| ![Alerts](docs/figures/06-alerts.png) | ![Analytics](docs/figures/07-analytics.png) |
+| **Alerts** | **Analytics** |
+| ![Manage](docs/figures/08-manage.png) | ![Reset password](docs/figures/03-forgot-password.png) |
+| **Manage and live sync** | **Password reset** |
 
-## Product Tour With Figures
+## What it does
 
-All figures below are captured from the running app on browser routes.
+- **Verified sources only.** The background crawler reads official feeds (UN News, CISA, GDACS, USGS) concurrently. Every feed and every article link must sit on a verified official domain. Items older than 30 days are dropped, so stale news is never shown as current.
+- **Anti-phishing.** A domain-trust engine (`backend/app/core/domain_trust.py`) classifies each link as *official*, *trusted media*, *reference*, *unverified* or *suspicious*. Suspicious links are never shown as sources, and the browser refuses any link that isn't plain `https`.
+- **Honest AI assistant.** The assistant ranks official sources first, drops look-alike sites, labels unverified sources, and is instructed never to write or guess a URL itself.
+- **Alerts, analytics, risk scores and watchlists** for each organisation workspace.
 
-### 1. Login
-
-![Login Screen](docs/figures/01-login.png)
-
-### 2. Register
-
-![Register Screen](docs/figures/02-register.png)
-
-### 3. Forgot Password
-
-![Forgot Password Screen](docs/figures/03-forgot-password.png)
-
-### 4. Dashboard Home
-
-![Dashboard Home](docs/figures/04-dashboard-home.png)
-
-### 5. Events
-
-![Events Screen](docs/figures/05-events.png)
-
-### 6. Alerts
-
-![Alerts Screen](docs/figures/06-alerts.png)
-
-### 7. Analytics
-
-![Analytics Screen](docs/figures/07-analytics.png)
-
-### 8. Manage
-
-![Manage Screen](docs/figures/08-manage.png)
-
-### 9. About
-
-![About Screen](docs/figures/09-about.png)
-
-## High-Level Architecture
+## Architecture
 
 ```mermaid
 flowchart LR
-    U[Browser Client] --> N[Nginx Gateway :8080]
-    N --> F[Next.js Frontend :3000]
-    N --> B[FastAPI Backend :8000]
-
+    U[Browser / installed app] --> N[Nginx :8080<br/>rate limits · security headers]
+    N --> F[Next.js 15 frontend]
+    N --> B[FastAPI backend]
     B --> P[(PostgreSQL)]
-    B --> R[(Redis)]
-    B --> O[Ollama / External AI Providers]
-
-    B --> W[Celery Worker]
-    B --> S[Celery Beat Scheduler]
+    B --> R[(Redis<br/>shared rate limits · queue)]
+    B --> O[Ollama or cloud AI]
+    R --> W[Celery worker]
+    R --> S[Celery beat<br/>scheduled crawling]
 ```
 
-## Tech Stack
+Only Nginx is published to the host. PostgreSQL, Redis, Ollama and the backend are reachable only inside the Docker network.
 
-- Frontend: Next.js 14, React, TypeScript, Framer Motion, Recharts
-- Backend: FastAPI, SQLAlchemy Async, Pydantic
-- Queue and jobs: Celery, Redis
-- Data stores: PostgreSQL
-- Infra: Docker Compose, Nginx
-- Auth options: App JWT, Google Sign-In, Supabase bridge
+## Tech stack
 
-## Repository Structure
+- **Frontend:** Next.js 15, React 19, TypeScript, Framer Motion, Recharts, Leaflet
+- **Backend:** FastAPI, SQLAlchemy (async), Pydantic, Celery
+- **Data:** PostgreSQL 16, Redis 7
+- **Infra:** Docker Compose, Nginx
+- **Sign-in:** email and password (bcrypt), Google Sign-In
 
-```text
-backend/
-  app/
-    api/
-    core/
-    db/
-    models/
-    schemas/
-    services/
-    tasks/
-frontend/
-  src/
-    app/
-    components/
-    lib/
-nginx/
-docker-compose.yml
-README.md
-```
+## Run it locally
 
-## Local Setup Guide
-
-### Prerequisites
-
-- Docker Desktop
-- Git
-- Node.js 20+ (optional for non-docker local frontend work)
-- Python 3.11+ (optional for non-docker backend work)
-
-### 1) Clone Project
+You need Docker Desktop and Git.
 
 ```bash
-git clone https://github.com/SHASHWAT-MISHRA-997/ORVANTA-AI.git
-cd ORVANTA-AI
-```
-
-### 2) Configure Environment
-
-If `.env` does not exist, create it from `.env.example`.
-
-Minimum important values to verify:
-
-- `NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1`
-- `NEXT_PUBLIC_WS_URL=ws://localhost:8080/api/v1/ws`
-- `NEXT_PUBLIC_SUPABASE_URL=...`
-- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=...`
-- `SUPABASE_URL=...`
-- `SUPABASE_JWT_ISSUER=.../auth/v1`
-- `SUPABASE_JWT_AUDIENCE=authenticated`
-
-### 3) Start Full Stack
-
-```bash
+git clone https://github.com/SHASHWAT-MISHRA-997/SHARVAGYA.AI.git
+cd SHARVAGYA.AI
+cp .env.example .env        # then replace every CHANGE_ME value
 docker compose up -d --build
 ```
 
-### 4) Open App
+| URL | What |
+|---|---|
+| http://localhost:8080 | The app |
+| http://localhost:8025 | Mailpit test inbox (password-reset emails while developing) |
 
-- Main app: http://localhost:8080
-- Login: http://localhost:8080/login
-- Mailpit (local SMTP inbox): http://localhost:8025
+Generate strong secrets for `.env`:
 
-## First-Time User Flow
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(64))"   # JWT_SECRET_KEY
+python -c "import secrets; print(secrets.token_urlsafe(24))"   # POSTGRES_PASSWORD
+```
 
-1. Open login page.
-2. Sign in with Google or create account.
-3. If you forget password, use Forgot Password.
-4. After sign-in, open Dashboard, Events, Alerts, Analytics, and Manage.
-5. Use Manage to run live sync and control workspace actions.
+### Google Sign-In
 
-## Supabase Password Reset Setup
+1. In Google Cloud Console, open **APIs & Services → Credentials** and select your OAuth 2.0 Web client.
+2. Add every origin you use under **Authorised JavaScript origins**, for example `http://localhost:8080` and your production `https://` domain.
+3. Put the client ID in `.env` as both `GOOGLE_CLIENT_ID` (the backend verifies tokens with it) and `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (compiled into the frontend at build time). Then rebuild: `docker compose up -d --build frontend`.
 
-If you want real email delivery to Gmail/Outlook (not only Mailpit):
+A client ID is public by design. Never put an OAuth client **secret** in any `NEXT_PUBLIC_*` variable.
 
-1. In Supabase Dashboard, set:
-- Authentication -> URL Configuration
-- Site URL: `http://localhost:8080`
-- Redirect URL: `http://localhost:8080/reset-password`
+### AI assistant engines
 
-2. In Supabase templates, enable and configure `Reset password` template.
+The assistant tries engines in this order (`AI_CHAT_PROVIDER_ORDER=groq,ollama,local`):
 
-3. For reliable delivery, configure custom SMTP inside Supabase:
-- Authentication -> Email -> SMTP Settings
-- Use a provider like Resend, SendGrid, or Gmail App Password
+1. **Groq (optional, fast):** used only when `GROQ_API_KEY` is set. Create a free key at console.groq.com → API Keys, paste it into `.env` as `GROQ_API_KEY=...`, then run `docker compose up -d --force-recreate backend`. When enabled, questions and the relevant verified records are sent to Groq; passwords and login tokens never are.
+2. **Ollama, offline:** `llama3.2:3b` runs on your own machine and stays loaded in memory. Install it once with `docker compose exec ollama ollama pull llama3.2:3b`.
+3. **Verified records only:** if no model answers in time, the assistant replies using only the matching verified records and their source links. It never guesses.
 
-4. Keep these ORVANTA env values valid:
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-- `SUPABASE_URL`
-- `SUPABASE_JWT_ISSUER`
-- `SUPABASE_JWT_AUDIENCE`
+Questions like "is this link real?" and "what is my name?" are answered instantly by the built-in domain checker and memory, without any model.
 
-## API Quick Reference
+## Security
 
-- Health: `GET /api/v1/health`
-- Login: `POST /api/v1/auth/login`
-- Register: `POST /api/v1/auth/register`
-- Forgot password: `POST /api/v1/auth/forgot-password`
-- Supabase token exchange: `POST /api/v1/auth/supabase`
-- Dashboard summary: `GET /api/v1/dashboard`
-- Events: `GET /api/v1/events`
-- Alerts: `GET /api/v1/alerts`
+- Shared rate limits through Redis on every API route, with stricter limits on sign-in and password reset, plus per-IP request and connection limits in Nginx.
+- Password checks take the same time whether or not the account exists, and run off the event loop.
+- Password-reset links are emailed only, never returned by the API. Each link works **once**: it is tied to the current password and expires after 30 minutes. Reset tokens can't be used as login sessions.
+- Google tokens are verified for audience, issuer and a genuinely verified email.
+- Strict Content-Security-Policy, `X-Frame-Options: DENY`, `nosniff`, `no-store` on API responses, and no server version banners.
+- `.env` files are excluded from git **and** from Docker images.
+- Dependencies are audited: `npm audit` and `pip-audit` both report 0 known vulnerabilities at the time of this release.
+
+Run the source-verification tests:
+
+```bash
+docker compose exec backend sh -c "pip install -q pytest && python -m pytest tests -q"
+```
+
+## API quick reference
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/v1/health` | Health check |
+| POST | `/api/v1/auth/register` | Create account and workspace |
+| POST | `/api/v1/auth/login` | Email sign-in |
+| POST | `/api/v1/auth/google` | Google sign-in |
+| POST | `/api/v1/auth/forgot-password` | Email a single-use reset link |
+| POST | `/api/v1/auth/reset-password` | Set a new password |
+| GET | `/api/v1/dashboard` | Dashboard summary |
+| GET | `/api/v1/events` | Events |
+| GET | `/api/v1/alerts` | Alerts |
+| POST | `/api/v1/chat` | AI assistant |
+
+## Install as an app / Microsoft Store
+
+SHARVAGYA.AI is an installable PWA (manifest, service worker and offline page included).
+In Edge or Chrome, use **Install app** from the address bar. The Microsoft Store package,
+listing text, tile images and screenshots are in [`store/`](store/README.md).
 
 ## Troubleshooting
 
-### App opens but returns 502
-
-- Restart gateway and frontend:
-
 ```bash
-docker compose restart nginx frontend
-```
-
-- Check logs:
-
-```bash
-docker compose logs --tail=200 nginx
-docker compose logs --tail=200 frontend
+docker compose ps                     # service status
 docker compose logs --tail=200 backend
+docker compose up -d --build frontend # rebuild after changing NEXT_PUBLIC_* values
 ```
 
-### Forgot password goes to Mailpit only
-
-- Frontend must receive Supabase env vars
-- Supabase template and URL config must be set
-- If delivery is still missing, configure custom SMTP in Supabase
-
-### Frontend container exits after package update
-
-Run:
-
-```bash
-docker compose up -d --build frontend
-```
-
-Then inspect:
-
-```bash
-docker compose logs --tail=200 frontend
-```
-
-## Development Commands
-
-```bash
-# Start everything
-docker compose up -d --build
-
-# Stop everything
-docker compose down
-
-# Rebuild a single service
-docker compose up -d --build frontend
-
-# View running services
-docker compose ps
-```
-
-## Security Notes
-
-- Never commit real secrets in `.env`
-- Keep API keys rotated periodically
-- Use production-grade SMTP for public deployment
-- Restrict CORS and hostnames for production
-
-## License
-
-Use your preferred license for this repository. If not yet added, create a `LICENSE` file before production distribution.
+- **"Google sign-in is not configured"**: `NEXT_PUBLIC_GOOGLE_CLIENT_ID` was empty when the frontend was built. Set it, then rebuild the frontend.
+- **Google popup says "origin not allowed"**: add the exact origin (scheme, host and port) to Authorised JavaScript origins.
 
 ## Maintainer
 
-SHASHWAT MISHRA
+Made by [SHASHWAT MISHRA](https://www.linkedin.com/in/sm980/).

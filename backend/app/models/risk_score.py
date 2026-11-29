@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud — Risk Score Model
+SHARVAGYA.AI — Risk Score Model
 Stores computed risk scores for events with full scoring breakdown.
 """
 

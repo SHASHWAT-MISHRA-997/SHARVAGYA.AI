@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud - Developer management schemas
+SHARVAGYA.AI - Developer management schemas
 """
 
 from datetime import datetime

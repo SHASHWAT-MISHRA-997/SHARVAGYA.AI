@@ -1,179 +1,93 @@
 'use client';
 
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-import { motion } from 'framer-motion';
-import { KeyRound } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { ArrowLeft, KeyRound } from 'lucide-react';
+import AuthShell from '@/components/auth/AuthShell';
+import { FormMessage, PasswordField, SubmitButton } from '@/components/auth/AuthFields';
 import { authAPI } from '@/lib/api';
-import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
+import { clearSession, describeAuthError } from '@/lib/session';
 
 function ResetPasswordForm() {
+  const router = useRouter();
   const searchParams = useSearchParams();
-  const token = useMemo(() => searchParams.get('token') || '', [searchParams]);
-  const recoveryCode = useMemo(() => searchParams.get('code') || '', [searchParams]);
+  const [token, setToken] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [sessionReady, setSessionReady] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
-
-    const prepareSupabaseRecoverySession = async () => {
-      if (!isSupabaseConfigured()) {
-        setSessionReady(true);
-        return;
-      }
-
-      try {
-        const supabase = getSupabaseClient();
-        if (recoveryCode) {
-          const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(recoveryCode);
-          if (exchangeError && !cancelled) {
-            setError(exchangeError.message || 'Invalid or expired recovery link.');
-            setSessionReady(true);
-            return;
-          }
-        }
-
-        if (!cancelled) {
-          setSessionReady(true);
-        }
-      } catch {
-        if (!cancelled) {
-          setSessionReady(true);
-        }
-      }
-    };
-
-    prepareSupabaseRecoverySession();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [recoveryCode]);
+    const value = searchParams.get('token') || '';
+    setToken(value);
+    // Remove the single-use token from the address bar and browser history.
+    if (value) window.history.replaceState(null, '', '/reset-password');
+  }, [searchParams]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setError('');
-    setMessage('');
-
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters.');
+    if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+      setError('Password must be at least 8 characters and include a letter and a number.');
       return;
     }
     if (password !== confirmPassword) {
-      setError('Passwords do not match.');
+      setError('The two passwords do not match.');
       return;
     }
-
     setLoading(true);
     try {
-      if (token) {
-        const res = await authAPI.resetPassword({ token, new_password: password });
-        setMessage(res.data?.message || 'Password reset successful.');
-      } else {
-        if (!isSupabaseConfigured()) {
-          setError('Reset link is invalid for current setup.');
-          return;
-        }
-
-        const supabase = getSupabaseClient();
-        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-        if (sessionError) {
-          setError(sessionError.message || 'Unable to validate reset session.');
-          return;
-        }
-
-        if (!sessionData.session) {
-          setError('Reset session expired. Please request a new reset link.');
-          return;
-        }
-
-        const { error: updateError } = await supabase.auth.updateUser({ password });
-        if (updateError) {
-          setError(updateError.message || 'Unable to reset password');
-          return;
-        }
-
-        setMessage('Password reset successful. You can now log in.');
-      }
-
-      setPassword('');
-      setConfirmPassword('');
-    } catch (err: any) {
-      const detail = err.response?.data?.detail;
-      setError(typeof detail === 'string' ? detail : 'Unable to reset password');
-    } finally {
+      await authAPI.resetPassword({ token, new_password: password });
+      clearSession();
+      router.replace('/login?reset=1');
+    } catch (err) {
+      setError(describeAuthError(err, 'Unable to reset the password. Please request a new link.'));
       setLoading(false);
     }
   };
 
-  return (
-    <div className="auth-container">
-      <motion.div
-        className="auth-card"
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-      >
-        <h1>Reset Password</h1>
-        <p>Set a new password for your account.</p>
-
-        <form onSubmit={handleSubmit}>
-          <div className="form-group">
-            <label>New Password</label>
-            <input
-              type="password"
-              className="input"
-              placeholder="Enter new password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="form-group">
-            <label>Confirm Password</label>
-            <input
-              type="password"
-              className="input"
-              placeholder="Confirm new password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              required
-            />
-          </div>
-
-          {message && <div className="form-success">{message}</div>}
-          {error && <div className="form-error">{error}</div>}
-
-          <button
-            type="submit"
-            className="btn btn-primary btn-lg"
-            style={{ width: '100%', marginTop: 16 }}
-            disabled={loading || (!token && !sessionReady)}
-          >
-            {loading ? 'Updating...' : <><KeyRound size={18} /> Update Password</>}
-          </button>
-        </form>
-
-        <p style={{ marginTop: 24, fontSize: 13, textAlign: 'center', color: 'var(--text-muted)' }}>
-          Back to{' '}
-          <Link href="/login" style={{ color: 'var(--accent-indigo)' }}>Sign In</Link>
+  if (!token) {
+    return (
+      <>
+        <FormMessage kind="error">
+          This page needs the reset link from your email. Links work once and expire after 30 minutes.
+        </FormMessage>
+        <p style={{ marginTop: 20, textAlign: 'center' }}>
+          <Link href="/forgot-password" className="auth-link">Request a new reset link</Link>
         </p>
-      </motion.div>
-    </div>
+      </>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <PasswordField label="New password" autoComplete="new-password" placeholder="At least 8 characters" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} showMeter />
+      <PasswordField label="Confirm new password" autoComplete="new-password" placeholder="Repeat the new password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={8} />
+
+      {error && <FormMessage kind="error">{error}</FormMessage>}
+
+      <div style={{ marginTop: 18 }}>
+        <SubmitButton loading={loading} loadingText="Updating…">
+          <KeyRound size={17} aria-hidden="true" /> Update password
+        </SubmitButton>
+      </div>
+      <p style={{ marginTop: 22, fontSize: 13.5, textAlign: 'center' }}>
+        <Link href="/login" className="auth-link" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} aria-hidden="true" /> Back to sign in
+        </Link>
+      </p>
+    </form>
   );
 }
 
 export default function ResetPasswordPage() {
   return (
-    <Suspense fallback={<div className="auth-container"><div className="auth-card"><p>Loading reset form...</p></div></div>}>
-      <ResetPasswordForm />
-    </Suspense>
+    <AuthShell title="Choose a new password" subtitle="Your reset link works once. After saving, sign in with the new password.">
+      <Suspense fallback={<div className="skeleton" style={{ height: 240 }} />}>
+        <ResetPasswordForm />
+      </Suspense>
+    </AuthShell>
   );
 }

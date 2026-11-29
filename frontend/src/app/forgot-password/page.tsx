@@ -2,138 +2,78 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
-import { Mail } from 'lucide-react';
+import { ArrowLeft, Mail, Send } from 'lucide-react';
+import AuthShell from '@/components/auth/AuthShell';
+import { Field, FormMessage, SubmitButton } from '@/components/auth/AuthFields';
 import { authAPI } from '@/lib/api';
-import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
+import { describeAuthError } from '@/lib/session';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
-  const [resetLink, setResetLink] = useState('');
   const [inboxUrl, setInboxUrl] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setError('');
     setMessage('');
-    setResetLink('');
     setInboxUrl('');
     setLoading(true);
     try {
-      const normalizedEmail = email.trim().toLowerCase();
-      if (isSupabaseConfigured()) {
-        try {
-          const supabase = getSupabaseClient();
-          const redirectTo = `${window.location.origin}/reset-password`;
-          const { error: supabaseError } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
-            redirectTo,
-          });
-          if (!supabaseError) {
-            setMessage('If that email exists, password reset instructions have been sent.');
-            return;
-          }
-        } catch {
-          // Fall through to backend forgot-password
-        }
-      }
-
-      const res = await authAPI.forgotPassword({ email: normalizedEmail });
-      setMessage(res.data?.message || 'If that email exists, password reset instructions have been sent.');
-      if (res.data?.reset_link) {
-        setResetLink(res.data.reset_link);
-      }
-      if (res.data?.inbox_url) {
-        setInboxUrl(res.data.inbox_url);
-      }
-    } catch (err: any) {
-      if (err.code === 'ECONNABORTED') {
-        setError('Request timed out. Please try again.');
-        return;
-      }
-      if (err.response?.status === 429) {
-        setError('Too many reset requests. Please wait a few minutes before trying again.');
-        return;
-      }
-      const detail = err.response?.data?.detail;
-      const message = err.response?.data?.message;
-      if (typeof detail === 'string') {
-        setError(detail);
-      } else if (typeof message === 'string') {
-        setError(message);
-      } else if (!err.response) {
-        setError('Cannot reach server. Please ensure backend is running.');
-      } else {
-        setError('Unable to process request');
-      }
+      const res = await authAPI.forgotPassword({ email: email.trim().toLowerCase() });
+      setMessage(res.data?.message || 'If an account exists for that email, reset instructions have been sent.');
+      // Only a local development test inbox (Mailpit) is ever returned here.
+      const inbox = String(res.data?.inbox_url || '');
+      if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(inbox)) setInboxUrl(inbox);
+    } catch (err) {
+      setError(describeAuthError(err, 'Unable to process the request right now.'));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="auth-container">
-      <motion.div
-        className="auth-card"
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-      >
-        <h1>Forgot Password</h1>
-        <p>Enter your email to receive reset instructions.</p>
+    <AuthShell title="Reset your password" subtitle="Enter your account email and we will send you a secure, single-use reset link.">
+      <form onSubmit={handleSubmit}>
+        <Field
+          label="Email address"
+          icon={Mail}
+          type="email"
+          autoComplete="email"
+          inputMode="email"
+          placeholder="you@company.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+          maxLength={254}
+        />
 
-        <form onSubmit={handleSubmit}>
-          <div className="form-group">
-            <label>Email</label>
-            <input
-              type="email"
-              className="input"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-          </div>
+        {message && <FormMessage kind="success">{message}</FormMessage>}
+        {inboxUrl && (
+          <p style={{ marginTop: 10, fontSize: 13 }}>
+            Local test mode:{' '}
+            <a href={inboxUrl} target="_blank" rel="noopener noreferrer" className="auth-link">
+              open the test inbox
+            </a>
+          </p>
+        )}
+        {error && <FormMessage kind="error">{error}</FormMessage>}
 
-          {message && <div className="form-success">{message}</div>}
-          {resetLink && (
-            <div className="form-success" style={{ marginTop: 12 }}>
-              <a href={resetLink} style={{ color: 'var(--accent-indigo)', fontWeight: 600 }}>
-                Open reset link
-              </a>
-            </div>
-          )}
-          {inboxUrl && (
-            <div className="form-success" style={{ marginTop: 12 }}>
-              <a
-                href={inboxUrl}
-                target="_blank"
-                rel="noreferrer"
-                style={{ color: 'var(--accent-indigo)', fontWeight: 600 }}
-              >
-                Open local inbox
-              </a>
-            </div>
-          )}
-          {error && <div className="form-error">{error}</div>}
+        <div style={{ marginTop: 18 }}>
+          <SubmitButton loading={loading} loadingText="Sending…">
+            <Send size={17} aria-hidden="true" /> Send reset link
+          </SubmitButton>
+        </div>
+      </form>
 
-          <button
-            type="submit"
-            className="btn btn-primary btn-lg"
-            style={{ width: '100%', marginTop: 16 }}
-            disabled={loading}
-          >
-            {loading ? 'Sending...' : <><Mail size={18} /> Send Reset Link</>}
-          </button>
-        </form>
-
-        <p style={{ marginTop: 24, fontSize: 13, textAlign: 'center', color: 'var(--text-muted)' }}>
-          Back to{' '}
-          <Link href="/login" style={{ color: 'var(--accent-indigo)' }}>Sign In</Link>
-        </p>
-      </motion.div>
-    </div>
+      <p style={{ marginTop: 22, fontSize: 13.5, textAlign: 'center' }}>
+        <Link href="/login" className="auth-link" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} aria-hidden="true" /> Back to sign in
+        </Link>
+      </p>
+    </AuthShell>
   );
 }

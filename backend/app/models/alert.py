@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud — Alert Model
+SHARVAGYA.AI — Alert Model
 """
 
 import uuid

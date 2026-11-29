@@ -1,30 +1,46 @@
 """
-ORVANTA Cloud — RSS Feed Ingestion
+SHARVAGYA.AI — RSS Feed Ingestion
 Fetches and parses RSS/Atom feeds from conflict and geopolitical news sources.
 """
 
+import asyncio
+import html
+import json
+import re
+
 import feedparser
 import httpx
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 from email.utils import parsedate_to_datetime
 
 from app.core.config import settings
-from app.core.source_trust import OFFICIAL_FEEDS
+from app.core.domain_trust import assess_url, is_official_url
+from app.core.source_trust import OFFICIAL_FEEDS, normalize_host
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
 
-# Curated list of conflict/geopolitical RSS feeds
+# Curated list of feeds. Every URL is checked against app.core.domain_trust
+# before fetching; in official-only mode only official-domain feeds run.
 DEFAULT_FEEDS = [
-    {"name": "ReliefWeb Updates", "url": "https://reliefweb.int/updates/rss.xml", "credibility": 0.85, "kind": "rss"},
     {"name": "UN News - Peace and Security", "url": "https://news.un.org/feed/subscribe/en/news/topic/peace-and-security/feed/rss.xml", "credibility": 0.9, "kind": "rss"},
-    {"name": "SIPRI News", "url": "https://www.sipri.org/rss.xml", "credibility": 0.9, "kind": "rss"},
+    {"name": "GDACS Disaster Alerts", "url": "https://www.gdacs.org/xml/rss.xml", "credibility": 0.95, "kind": "rss", "all_relevant": True},
+    {
+        "name": "CISA Cyber Alerts",
+        "url": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+        "credibility": 1.0,
+        "kind": "cisa_kev",
+    },
     {"name": "Crisis Group", "url": "https://www.crisisgroup.org/rss.xml", "credibility": 0.88, "kind": "rss"},
     {"name": "Al Jazeera", "url": "https://www.aljazeera.com/xml/rss/all.xml", "credibility": 0.7, "kind": "rss"},
     {"name": "BBC World", "url": "https://feeds.bbci.co.uk/news/world/rss.xml", "credibility": 0.8, "kind": "rss"},
-    {"name": "Reuters World", "url": "https://www.reutersagency.com/feed/", "credibility": 0.85, "kind": "rss"},
-    {"name": "CISA Cyber Alerts", "url": "https://www.cisa.gov/cybersecurity-advisories/all.xml", "credibility": 1.0, "kind": "rss"},
+    {
+        "name": "NASA EONET Natural Events",
+        "url": "https://eonet.gsfc.nasa.gov/api/v3/events?status=open&days=30&limit=60",
+        "credibility": 0.95,
+        "kind": "eonet",
+    },
     {
         "name": "USGS Significant Earthquakes",
         "url": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/significant_day.geojson",
@@ -39,6 +55,13 @@ DEFAULT_FEEDS = [
     },
 ]
 
+CRAWLER_USER_AGENT = "SHARVAGYA.AI-crawler/2.0 (+https://github.com/SHASHWAT-MISHRA-997/SHARVAGYA.AI)"
+MAX_FEED_BYTES = 5 * 1024 * 1024
+FEED_CONCURRENCY = 4
+FEED_TIMEOUT = httpx.Timeout(20.0, connect=8.0)
+# Items older than this are never presented as live news (stale feeds exist).
+MAX_ENTRY_AGE = timedelta(days=30)
+
 # Keywords for relevance filtering
 RELEVANCE_KEYWORDS = [
     "conflict", "war", "military", "attack", "bombing", "protest",
@@ -49,6 +72,15 @@ RELEVANCE_KEYWORDS = [
     "nuclear", "chemical", "cyber attack", "embargo", "genocide",
     "cyber", "ransomware", "vulnerability", "cve", "hack", "exploit",
 ]
+
+
+_TAG_RE = re.compile(r"<[^>]+>")
+
+
+def _clean_text(value: str) -> str:
+    """Strip HTML markup from feed text (feeds are untrusted input)."""
+    text = _TAG_RE.sub(" ", str(value or ""))
+    return re.sub(r"\s+", " ", html.unescape(text)).strip()
 
 
 def _is_relevant(title: str, summary: str = "") -> bool:
@@ -149,6 +181,62 @@ def _parse_entry_coordinates(entry: Any) -> tuple[Optional[float], Optional[floa
     return None, None
 
 
+US_STATES = {
+    "AL": "Alabama",
+    "AK": "Alaska",
+    "AZ": "Arizona",
+    "AR": "Arkansas",
+    "CA": "California",
+    "CO": "Colorado",
+    "CT": "Connecticut",
+    "DE": "Delaware",
+    "FL": "Florida",
+    "GA": "Georgia",
+    "HI": "Hawaii",
+    "ID": "Idaho",
+    "IL": "Illinois",
+    "IN": "Indiana",
+    "IA": "Iowa",
+    "KS": "Kansas",
+    "KY": "Kentucky",
+    "LA": "Louisiana",
+    "ME": "Maine",
+    "MD": "Maryland",
+    "MA": "Massachusetts",
+    "MI": "Michigan",
+    "MN": "Minnesota",
+    "MS": "Mississippi",
+    "MO": "Missouri",
+    "MT": "Montana",
+    "NE": "Nebraska",
+    "NV": "Nevada",
+    "NH": "New Hampshire",
+    "NJ": "New Jersey",
+    "NM": "New Mexico",
+    "NY": "New York",
+    "NC": "North Carolina",
+    "ND": "North Dakota",
+    "OH": "Ohio",
+    "OK": "Oklahoma",
+    "OR": "Oregon",
+    "PA": "Pennsylvania",
+    "RI": "Rhode Island",
+    "SC": "South Carolina",
+    "SD": "South Dakota",
+    "TN": "Tennessee",
+    "TX": "Texas",
+    "UT": "Utah",
+    "VT": "Vermont",
+    "VA": "Virginia",
+    "WA": "Washington",
+    "WV": "West Virginia",
+    "WI": "Wisconsin",
+    "WY": "Wyoming",
+    "PR": "Puerto Rico",
+}
+US_STATE_NAMES = {name.lower() for name in US_STATES.values()}
+
+
 def _extract_place_segments(place: str) -> tuple[Optional[str], Optional[str], Optional[str]]:
     text = (place or "").strip()
     if not text:
@@ -165,6 +253,11 @@ def _extract_place_segments(place: str) -> tuple[Optional[str], Optional[str], O
     city = segments[0]
     country = segments[-1]
     region = ", ".join(segments[1:-1]) or None
+    # USGS writes US places as "Town, CA" / "Town, Alaska". A two-letter state
+    # code is NOT a country code ("CA" is California, not Canada).
+    state = US_STATES.get(country.upper()) or (country if country.lower() in US_STATE_NAMES else None)
+    if state:
+        return city, state, "United States"
     return city, region, country
 
 
@@ -184,18 +277,13 @@ def _magnitude_to_severity(magnitude: float) -> int:
     return 4
 
 
-async def _fetch_geojson_feed(feed_config: Dict, max_per_feed: int) -> List[Dict]:
-    async with httpx.AsyncClient(timeout=15.0) as client:
-        response = await client.get(
-            feed_config["url"],
-            headers={
-                "User-Agent": "ORVANTA-Cloud/1.0 (+https://orvanta.local/live-sync)",
-                "Accept": "application/geo+json, application/json;q=0.9, */*;q=0.8",
-            },
-            follow_redirects=True,
-        )
-        response.raise_for_status()
-        payload = response.json()
+async def _fetch_geojson_feed(client: httpx.AsyncClient, feed_config: Dict, max_per_feed: int) -> List[Dict]:
+    body = await _safe_fetch(
+        client,
+        feed_config["url"],
+        accept="application/geo+json, application/json;q=0.9, */*;q=0.8",
+    )
+    payload = json.loads(body)
 
     features = payload.get("features", [])[:max_per_feed]
     events: List[Dict] = []
@@ -217,6 +305,10 @@ async def _fetch_geojson_feed(feed_config: Dict, max_per_feed: int) -> List[Dict
         if isinstance(updated_time_ms, (int, float)):
             updated_at = datetime.fromtimestamp(updated_time_ms / 1000.0, tz=timezone.utc)
 
+        detail_url = properties.get("url") or properties.get("detail") or feed_config["url"]
+        if not is_official_url(detail_url):
+            continue
+
         longitude = _safe_float(coordinates[0]) if len(coordinates) > 0 else None
         latitude = _safe_float(coordinates[1]) if len(coordinates) > 1 else None
         if latitude is None or longitude is None:
@@ -230,7 +322,7 @@ async def _fetch_geojson_feed(feed_config: Dict, max_per_feed: int) -> List[Dict
             "description": properties.get("title") or place or "USGS earthquake event",
             "event_type": "natural_disaster",
             "source": "rss",
-            "source_url": properties.get("url") or properties.get("detail") or feed_config["url"],
+            "source_url": detail_url,
             "source_id": f"usgs-{feature.get('id') or properties.get('code') or title[:120]}",
             "country": country,
             "region": region,
@@ -267,89 +359,309 @@ async def _fetch_geojson_feed(feed_config: Dict, max_per_feed: int) -> List[Dict
     return events
 
 
+async def _fetch_cisa_kev(client: httpx.AsyncClient, feed_config: Dict, max_per_feed: int) -> List[Dict]:
+    """CISA Known Exploited Vulnerabilities catalog (official cisa.gov JSON).
+
+    Each entry is a vulnerability CISA has confirmed is being exploited in the
+    wild. Only entries added within MAX_ENTRY_AGE are used, newest first.
+    """
+    body = await _safe_fetch(client, feed_config["url"], accept="application/json")
+    payload = json.loads(body)
+    cutoff = datetime.now(timezone.utc) - MAX_ENTRY_AGE
+    items = []
+    for vuln in payload.get("vulnerabilities") or []:
+        cve = str(vuln.get("cveID") or "").strip()
+        if not re.fullmatch(r"CVE-\d{4}-\d{4,7}", cve):
+            continue
+        try:
+            added = datetime.strptime(str(vuln.get("dateAdded")), "%Y-%m-%d").replace(tzinfo=timezone.utc)
+        except ValueError:
+            continue
+        if added < cutoff:
+            continue
+        items.append((added, cve, vuln))
+    items.sort(key=lambda item: item[0], reverse=True)
+
+    events: List[Dict] = []
+    for added, cve, vuln in items[:max_per_feed]:
+        vendor = _clean_text(vuln.get("vendorProject", ""))
+        product = _clean_text(vuln.get("product", ""))
+        name = _clean_text(vuln.get("vulnerabilityName", "")) or f"{vendor} {product} vulnerability"
+        description = _clean_text(vuln.get("shortDescription", ""))
+        action = _clean_text(vuln.get("requiredAction", ""))
+        ransomware = str(vuln.get("knownRansomwareCampaignUse") or "").lower() == "known"
+        events.append({
+            "title": f"{cve}: {name}"[:512],
+            "description": (f"{description} Required action: {action}" if action else description)[:2000] or None,
+            "event_type": "cyber",
+            "source": "rss",
+            "source_url": f"https://nvd.nist.gov/vuln/detail/{cve}",
+            "source_id": f"cisa-kev-{cve}",
+            "country": None,
+            "latitude": None,
+            "longitude": None,
+            "severity": 9 if ransomware else 8,
+            "confidence": 0.95,
+            "credibility_score": feed_config.get("credibility", 1.0),
+            "event_date": added,
+            "tags": [tag for tag in ["cisa-kev", "actively-exploited", vendor[:64], product[:64], "ransomware" if ransomware else None] if tag][:10],
+            "raw_data": {
+                "source": "rss",
+                "feed": feed_config["name"],
+                "feed_url": feed_config["url"],
+                "published_at": added.isoformat(),
+                "entry_link": f"https://www.cisa.gov/known-exploited-vulnerabilities-catalog?search_api_fulltext={cve}",
+                "cve": cve,
+                "due_date": vuln.get("dueDate"),
+                "known_ransomware_use": ransomware,
+                "source_time_kind": "published",
+            },
+        })
+    logger.info("cisa_kev_parsed", entries_found=len(items), accepted=len(events))
+    return events
+
+
+EONET_CATEGORY_LABEL = {
+    "wildfires": "Wildfire",
+    "severeStorms": "Severe storm",
+    "volcanoes": "Volcano",
+    "floods": "Flood",
+    "earthquakes": "Earthquake",
+    "landslides": "Landslide",
+    "seaLakeIce": "Sea and lake ice",
+    "drought": "Drought",
+    "dustHaze": "Dust and haze",
+    "snow": "Snow",
+    "tempExtremes": "Temperature extreme",
+    "manmade": "Man-made event",
+    "waterColor": "Water colour",
+}
+EONET_SEVERITY = {"volcanoes": 7, "severeStorms": 7, "floods": 7, "wildfires": 6, "landslides": 6, "earthquakes": 6, "drought": 5, "tempExtremes": 5}
+
+
+async def _fetch_eonet(client: httpx.AsyncClient, feed_config: Dict, max_per_feed: int) -> List[Dict]:
+    """NASA Earth Observatory Natural Event Tracker (official, free, no key)."""
+    body = await _safe_fetch(client, feed_config["url"], accept="application/json")
+    payload = json.loads(body)
+    cutoff = datetime.now(timezone.utc) - MAX_ENTRY_AGE
+    events: List[Dict] = []
+
+    for item in payload.get("events") or []:
+        geometry = [g for g in (item.get("geometry") or []) if g.get("type") == "Point"]
+        if not geometry:
+            continue
+        latest = geometry[-1]
+        try:
+            observed = datetime.fromisoformat(str(latest.get("date")).replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if observed < cutoff:
+            continue
+        coordinates = latest.get("coordinates") or []
+        longitude = _safe_float(coordinates[0]) if len(coordinates) > 0 else None
+        latitude = _safe_float(coordinates[1]) if len(coordinates) > 1 else None
+        if latitude is None or longitude is None:
+            continue
+
+        category = ((item.get("categories") or [{}])[0] or {}).get("id") or "other"
+        if category in {"seaLakeIce", "waterColor", "snow"}:
+            continue  # not a risk signal for people or operations
+        title = _clean_text(item.get("title", ""))
+        eonet_link = str(item.get("link") or "").strip()
+        # Prefer the originating agency's page when it is an official domain.
+        source_link = next(
+            (str(src.get("url")) for src in item.get("sources") or [] if is_official_url(src.get("url"))),
+            eonet_link,
+        )
+        if not title or not is_official_url(source_link):
+            continue
+
+        label = EONET_CATEGORY_LABEL.get(category, "Natural event")
+        events.append({
+            "title": title[:512],
+            "description": f"{label} tracked by NASA EONET. Last observed {observed:%d %b %Y %H:%M} UTC.",
+            "event_type": "natural_disaster",
+            "source": "rss",
+            "source_url": source_link,
+            "source_id": f"eonet-{item.get('id')}",
+            "country": None,
+            "latitude": latitude,
+            "longitude": longitude,
+            "severity": EONET_SEVERITY.get(category, 5),
+            "confidence": 0.9,
+            "credibility_score": feed_config.get("credibility", 0.95),
+            "event_date": observed,
+            "tags": ["nasa-eonet", category, label.lower()],
+            "raw_data": {
+                "source": "rss",
+                "feed": feed_config["name"],
+                "feed_url": feed_config["url"],
+                "published_at": observed.isoformat(),
+                "entry_link": eonet_link,
+                "category": category,
+                "source_time_kind": "observed",
+                "coordinates": coordinates[:2],
+            },
+        })
+        if len(events) >= max_per_feed:
+            break
+
+    logger.info("eonet_parsed", entries_found=len(payload.get("events") or []), accepted=len(events))
+    return events
+
+
+class FeedRejected(Exception):
+    """Raised when a feed response fails a safety check."""
+
+
+async def _safe_fetch(client: httpx.AsyncClient, url: str, *, accept: str) -> bytes:
+    """GET a feed with a size cap, and refuse redirects that leave the
+    trusted domain tier of the original feed (e.g. to a hijacked host)."""
+    expected = assess_url(url)["category"]
+    async with client.stream("GET", url, headers={"Accept": accept}) as response:
+        final_url = str(response.url)
+        if final_url != url and assess_url(final_url)["category"] != expected:
+            raise FeedRejected(f"redirected off trusted domain to {normalize_host(final_url)}")
+        if response.status_code != 200:
+            raise FeedRejected(f"HTTP {response.status_code}")
+        declared = response.headers.get("content-length")
+        if declared and declared.isdigit() and int(declared) > MAX_FEED_BYTES:
+            raise FeedRejected("feed too large")
+        chunks: list[bytes] = []
+        size = 0
+        async for chunk in response.aiter_bytes():
+            size += len(chunk)
+            if size > MAX_FEED_BYTES:
+                raise FeedRejected("feed too large")
+            chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def _parse_rss_entries(feed_config: Dict, content: bytes, max_per_feed: int) -> List[Dict]:
+    parsed = feedparser.parse(content)
+    entries = parsed.entries[:max_per_feed]
+    feed_category = assess_url(feed_config["url"])["category"]
+    events: List[Dict] = []
+
+    for entry in entries:
+        title = _clean_text(entry.get("title", ""))
+        summary = _clean_text(entry.get("summary", ""))
+        link = (entry.get("link") or "").strip() or None
+        if link and link.startswith("http://") and assess_url("https://" + link[7:])["verified"]:
+            # Same verified host, upgraded to an encrypted connection.
+            link = "https://" + link[7:]
+
+        published = _parse_date(entry)
+        if published is None or published < datetime.now(timezone.utc) - MAX_ENTRY_AGE:
+            continue
+
+        if not title:
+            continue
+        if not feed_config.get("all_relevant") and not _is_relevant(title, summary):
+            continue
+
+        # The entry must live on the same trust tier as the feed itself; a
+        # feed entry pointing to an unrelated or look-alike site is dropped.
+        link_verdict = assess_url(link)
+        if link_verdict["category"] == "suspicious":
+            logger.warning("rss_entry_blocked", feed=feed_config["name"], host=link_verdict["host"])
+            continue
+        if feed_category == "official" and link_verdict["category"] != "official":
+            continue
+
+        event_type = _classify_from_text(title, summary)
+        severity = _estimate_severity(title, summary)
+        latitude, longitude = _parse_entry_coordinates(entry)
+        # GDACS publishes the affected country in its own <gdacs:country> field;
+        # it is trusted only when the feed also gives an ISO-3 code (sea areas
+        # such as "Off E. Coast Of N. Island" have none and stay unset).
+        country = None
+        if str(entry.get("gdacs_iso3") or "").strip():
+            country = _clean_text(entry.get("gdacs_country") or "")[:100] or None
+
+        events.append({
+            "title": title[:512],
+            "description": summary[:2000] if summary else None,
+            "event_type": event_type,
+            "source": "rss",
+            "source_url": link,
+            "source_id": f"rss-{feed_config['name']}-{(entry.get('id') or link or title)[:160]}",
+            "country": country,
+            "latitude": latitude,
+            "longitude": longitude,
+            "severity": severity,
+            "confidence": 0.5,
+            "credibility_score": feed_config.get("credibility", 0.6),
+            "event_date": published,
+            "tags": [str(tag.get("term", ""))[:64] for tag in entry.get("tags", [])][:10],
+            "raw_data": {
+                "source": "rss",
+                "feed": feed_config["name"],
+                "feed_url": feed_config["url"],
+                "author": entry.get("author"),
+                "published_at": entry.get("published"),
+                "updated_at": entry.get("updated"),
+                "entry_link": link,
+                "georss_point": entry.get("georss_point"),
+                "geo_lat": latitude,
+                "geo_lon": longitude,
+            },
+        })
+
+    logger.info("rss_feed_parsed", feed=feed_config["name"], entries_found=len(entries), accepted=len(events))
+    return events
+
+
+async def _fetch_one_feed(client: httpx.AsyncClient, feed_config: Dict, max_per_feed: int, gate: asyncio.Semaphore) -> List[Dict]:
+    async with gate:
+        try:
+            if assess_url(feed_config["url"])["category"] not in {"official", "trusted_media"}:
+                raise FeedRejected("feed URL is not on a verified domain")
+            kind = str(feed_config.get("kind", "rss")).lower()
+            if kind == "geojson":
+                return await _fetch_geojson_feed(client, feed_config, max_per_feed)
+            if kind == "cisa_kev":
+                return await _fetch_cisa_kev(client, feed_config, max_per_feed)
+            if kind == "eonet":
+                return await _fetch_eonet(client, feed_config, max_per_feed)
+            content = await _safe_fetch(
+                client,
+                feed_config["url"],
+                accept="application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5",
+            )
+            # feedparser is CPU-bound; keep the event loop responsive.
+            return await asyncio.to_thread(_parse_rss_entries, feed_config, content, max_per_feed)
+        except Exception as e:
+            logger.warning("rss_feed_error", feed=feed_config["name"], error=str(e)[:300])
+            return []
+
+
 async def fetch_rss_events(
     feeds: List[Dict] = None,
     max_per_feed: int = 10,
 ) -> List[Dict]:
-    """Fetch and parse events from RSS feeds."""
+    """Fetch and parse events from all feeds concurrently (bounded)."""
     feeds = feeds or DEFAULT_FEEDS
     if settings.OFFICIAL_ONLY_MODE:
         feeds = [
             feed for feed in feeds
             if str(feed.get("name", "")).strip().lower() in OFFICIAL_FEEDS
+            and is_official_url(feed.get("url"))
         ]
         if not feeds:
             logger.info("rss_official_only_no_feeds")
             return []
-    all_events = []
 
-    for feed_config in feeds:
-        try:
-            if str(feed_config.get("kind", "rss")).lower() == "geojson":
-                all_events.extend(await _fetch_geojson_feed(feed_config, max_per_feed))
-                continue
+    gate = asyncio.Semaphore(FEED_CONCURRENCY)
+    async with httpx.AsyncClient(
+        timeout=FEED_TIMEOUT,
+        follow_redirects=True,
+        max_redirects=3,
+        headers={"User-Agent": CRAWLER_USER_AGENT},
+        limits=httpx.Limits(max_connections=FEED_CONCURRENCY * 2),
+    ) as client:
+        results = await asyncio.gather(*(_fetch_one_feed(client, feed, max_per_feed, gate) for feed in feeds))
 
-            async with httpx.AsyncClient(timeout=15.0) as client:
-                response = await client.get(
-                    feed_config["url"],
-                    headers={
-                        "User-Agent": "ORVANTA-Cloud/1.0 (+https://orvanta.local/live-sync)",
-                        "Accept": "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5",
-                    },
-                    follow_redirects=True,
-                )
-                response.raise_for_status()
-                content = response.text
-
-            parsed = feedparser.parse(content)
-            entries = parsed.entries[:max_per_feed]
-
-            for entry in entries:
-                title = entry.get("title", "").strip()
-                summary = entry.get("summary", "").strip()
-
-                if not title or not _is_relevant(title, summary):
-                    continue
-
-                event_type = _classify_from_text(title, summary)
-                severity = _estimate_severity(title, summary)
-                latitude, longitude = _parse_entry_coordinates(entry)
-
-                event = {
-                    "title": title[:512],
-                    "description": summary[:2000] if summary else None,
-                    "event_type": event_type,
-                    "source": "rss",
-                    "source_url": entry.get("link") or None,
-                    "source_id": f"rss-{feed_config['name']}-{entry.get('id', entry.get('link', '')[:100])}",
-                    "country": None,
-                    "latitude": latitude,
-                    "longitude": longitude,
-                    "severity": severity,
-                    "confidence": 0.5,
-                    "credibility_score": feed_config.get("credibility", 0.6),
-                    "event_date": _parse_date(entry),
-                    "tags": [tag.get("term", "") for tag in entry.get("tags", [])][:10],
-                    "raw_data": {
-                        "source": "rss",
-                        "feed": feed_config["name"],
-                        "feed_url": feed_config["url"],
-                        "author": entry.get("author"),
-                        "published_at": entry.get("published"),
-                        "updated_at": entry.get("updated"),
-                        "entry_link": entry.get("link") or None,
-                        "georss_point": entry.get("georss_point"),
-                        "geo_lat": latitude,
-                        "geo_lon": longitude,
-                    },
-                }
-                all_events.append(event)
-
-            logger.info("rss_feed_parsed", feed=feed_config["name"], entries_found=len(entries))
-
-        except Exception as e:
-            logger.warning("rss_feed_error", feed=feed_config["name"], error=str(e))
-            continue
-
-    logger.info("rss_total_fetched", count=len(all_events))
+    all_events = [event for batch in results for event in batch]
+    logger.info("rss_total_fetched", count=len(all_events), feeds=len(feeds))
     return all_events

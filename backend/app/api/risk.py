@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud — Risk Score API Routes
+SHARVAGYA.AI — Risk Score API Routes
 """
 
 from fastapi import APIRouter, Depends, Query

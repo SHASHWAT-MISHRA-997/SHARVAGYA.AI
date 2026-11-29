@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud — Organization Management API Routes
+SHARVAGYA.AI — Organization Management API Routes
 """
 
 from fastapi import APIRouter, Depends, HTTPException

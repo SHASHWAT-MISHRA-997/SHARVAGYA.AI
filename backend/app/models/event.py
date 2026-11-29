@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud — Event Model
+SHARVAGYA.AI — Event Model
 Represents geopolitical/conflict events ingested from external sources.
 """
 

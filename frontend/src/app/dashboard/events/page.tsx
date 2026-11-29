@@ -5,6 +5,9 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { eventsAPI, watchlistsAPI } from '@/lib/api';
+import { safeExternalUrl } from '@/lib/safe-url';
+import { hasSession } from '@/lib/session';
+import { useI18n } from '@/lib/i18n';
 import {
   ArrowRight,
   BadgeCheck,
@@ -129,18 +132,14 @@ function eventMatchesWatchlist(event: EventRecord, watchlist: SavedWatchlist) {
 }
 
 function EventsPageSuspenseFallback() {
+  const { t } = useI18n();
   return (
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Event Explorer</h1>
-          <p className="page-subtitle">Loading live event records...</p>
+          <h1 className="page-title">{t('events.title')}</h1>
+          <p className="page-subtitle">{t('common.loading')}</p>
         </div>
-      </div>
-      <div className="grid-4" style={{ marginBottom: 24 }}>
-        {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="skeleton" style={{ height: 100 }} />
-        ))}
       </div>
       <div className="grid-2">
         <div className="skeleton" style={{ height: 680 }} />
@@ -151,6 +150,7 @@ function EventsPageSuspenseFallback() {
 }
 
 function EventsPageContent() {
+  const { t } = useI18n();
   const searchParams = useSearchParams();
   const selectedEventId = searchParams.get('event') || '';
 
@@ -158,7 +158,6 @@ function EventsPageContent() {
   const [detailEvent, setDetailEvent] = useState<EventRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
-  const [liveMessage, setLiveMessage] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [sourceFilter, setSourceFilter] = useState('');
   const [countryFilter, setCountryFilter] = useState('');
@@ -172,7 +171,7 @@ function EventsPageContent() {
   const [refreshSeconds, setRefreshSeconds] = useState(15);
 
   const loadWatchlists = async () => {
-    if (typeof window !== 'undefined' && !localStorage.getItem('warops_token')) return;
+    if (!hasSession()) return;
     try {
       const res = await watchlistsAPI.list();
       setWatchlists(res.data || []);
@@ -182,7 +181,7 @@ function EventsPageContent() {
   };
 
   const loadEvents = async (silent = false, sync = false, force = false) => {
-    if (typeof window !== 'undefined' && !localStorage.getItem('warops_token')) {
+    if (!hasSession()) {
       setLoading(false);
       return;
     }
@@ -194,7 +193,6 @@ function EventsPageContent() {
       if (sync) {
         try {
           const syncRes = await eventsAPI.liveSync({ force });
-          setLiveMessage(syncRes.data?.message || null);
           setLastSyncedAt(syncRes.data?.synced_at || new Date().toISOString());
         } catch (syncErr) {
           console.error('events_live_sync_error', syncErr);
@@ -350,15 +348,6 @@ function EventsPageContent() {
 
   const officialEvents = events.filter((event) => isOfficialSource(event));
   const totalEvents = officialEvents.length;
-  const sourceLinkedCount = officialEvents.filter((event) => Boolean(getOfficialSource(event)?.url || event.source_url)).length;
-  const coordinateCount = officialEvents.filter((event) => {
-    const coordinates = getEventCoordinates(event);
-    return coordinates.latitude != null && coordinates.longitude != null;
-  }).length;
-  const detailReadyCount = officialEvents.filter((event) => event.detail_available).length;
-  const countryCount = new Set(
-    officialEvents.map((event) => getCountryDisplayName(getEventCountry(event))).filter((value) => value && value !== 'Country not available')
-  ).size;
 
   const hasActiveFilters = Boolean(searchTerm || sourceFilter || countryFilter || typeFilter);
   const visibleSelectedEvent = selectedEventId
@@ -379,28 +368,12 @@ function EventsPageContent() {
     ? Array.from(new Set(selectedEvent.detail_missing_fields.filter(Boolean)))
     : [];
   const selectedDetailFields = selectedEvent ? [
-    selectedHasLocation ? { label: 'Location', value: selectedLocation } : null,
-    selectedHasCountry ? { label: 'Country', value: selectedCountry } : null,
+    selectedHasLocation ? { label: t('common.location'), value: selectedLocation } : null,
+    selectedHasCountry ? { label: t('common.country'), value: selectedCountry } : null,
     selectedHasPrecision ? { label: 'Location Precision', value: formatLocationPrecision(selectedEvent.location_precision) } : null,
     selectedHasCoordinates ? { label: 'Coordinates', value: getCoordinateLabel(selectedEvent) } : null,
     getHostname(selectedPrimarySource?.url || selectedEvent.source_url) !== 'Source host not available'
-      ? { label: 'Source Host', value: getHostname(selectedPrimarySource?.url || selectedEvent.source_url) }
-      : null,
-    (selectedPrimarySource?.url || selectedEvent.source_url)
-      ? {
-          label: 'Source Link',
-          value: (
-            <a
-              href={selectedPrimarySource?.url || selectedEvent.source_url || '#'}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:underline"
-              style={{ color: 'var(--accent-cyan)', wordBreak: 'break-word' }}
-            >
-              {selectedPrimarySource?.url || selectedEvent.source_url}
-            </a>
-          ),
-        }
+      ? { label: t('common.source'), value: getHostname(selectedPrimarySource?.url || selectedEvent.source_url) }
       : null,
     selectedEvent.source_id ? { label: 'Source ID', value: selectedEvent.source_id } : null,
     formatSourceTime(selectedEvent) !== 'Not supplied by source' ? { label: 'Source Time', value: formatSourceTime(selectedEvent) } : null,
@@ -433,14 +406,9 @@ function EventsPageContent() {
       <div>
         <div className="page-header">
           <div>
-            <h1 className="page-title">Event Explorer</h1>
-            <p className="page-subtitle">Loading live event records...</p>
+            <h1 className="page-title">{t('events.title')}</h1>
+            <p className="page-subtitle">{t('common.loading')}</p>
           </div>
-        </div>
-        <div className="grid-4" style={{ marginBottom: 24 }}>
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="skeleton" style={{ height: 100 }} />
-          ))}
         </div>
         <div className="grid-2">
           <div className="skeleton" style={{ height: 680 }} />
@@ -454,54 +422,13 @@ function EventsPageContent() {
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Event Explorer</h1>
-          <p className="page-subtitle">
-            Inspect stored official records with traceable source, time, and location. Events remain visible from stored official data regardless of dashboard workflow changes.
-          </p>
+          <h1 className="page-title">{t('events.title')}</h1>
+          <p className="page-subtitle">{t('events.subtitle')}</p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <span className="pulse" style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--accent-emerald)' }} />
-          <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-            {autoRefreshEnabled
-              ? `Live feed auto-refreshes every ${refreshSeconds} seconds`
-              : 'Live feed auto-refresh paused in Manage'}
-          </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12.5, color: 'var(--text-secondary)' }}>
+          <span className="live-dot" aria-hidden="true" />
+          <span><strong style={{ color: 'var(--accent-emerald)' }}>{t('common.live')}</strong> · {t('dash.autoSync')}</span>
         </div>
-      </div>
-
-      {(liveMessage || lastSyncedAt) && (
-        <div className="glass-card" style={{ marginBottom: 20, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.7 }}>
-          {liveMessage || 'Live feed checked.'}
-          {lastSyncedAt ? ` Last sync ${formatDateTime(lastSyncedAt)}.` : ''}
-        </div>
-      )}
-
-      <div className="glass-card" style={{ marginBottom: 20, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.7 }}>
-        Event Explorer is the stored record view. This page reads directly from verified stored events, independent from optional guidance panels.
-      </div>
-
-      <div className="grid-4" style={{ marginBottom: 24 }}>
-        {[
-          { label: 'Official Records', value: totalEvents, icon: BadgeCheck, color: 'var(--accent-emerald)' },
-          { label: 'Source Linked', value: sourceLinkedCount, icon: ExternalLink, color: 'var(--accent-emerald)' },
-          { label: 'Exact Coordinates', value: coordinateCount, icon: MapPin, color: 'var(--accent-cyan)' },
-          { label: 'Countries', value: countryCount, icon: LocateFixed, color: 'var(--accent-rose)' },
-        ].map((card, i) => (
-          <motion.div
-            key={card.label}
-            className="metric-card"
-            custom={i}
-            initial="hidden"
-            animate="visible"
-            variants={cardVariants}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span className="metric-label">{card.label}</span>
-              <card.icon size={18} style={{ color: card.color }} />
-            </div>
-            <span className="metric-value" style={{ color: card.color }}>{card.value}</span>
-          </motion.div>
-        ))}
       </div>
 
       <div className="grid-2" style={{ alignItems: 'start' }}>
@@ -516,7 +443,7 @@ function EventsPageContent() {
               <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Search</span>
               <input
                 className="input"
-                placeholder="Search title, country, source, or location"
+                placeholder={t('events.search')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
@@ -524,7 +451,7 @@ function EventsPageContent() {
             <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Source</span>
               <select className="input" value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)}>
-                <option value="">All sources</option>
+                <option value="">{t('events.allSources')}</option>
                 {sourceOptions.map((source) => (
                   <option key={source} value={source}>{source}</option>
                 ))}
@@ -533,7 +460,7 @@ function EventsPageContent() {
             <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Country</span>
               <select className="input" value={countryFilter} onChange={(e) => setCountryFilter(e.target.value)}>
-                <option value="">All countries</option>
+                <option value="">{t('events.allCountries')}</option>
                 {countryOptions.map((country) => (
                   <option key={country} value={country}>{country}</option>
                 ))}
@@ -542,7 +469,7 @@ function EventsPageContent() {
             <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Type</span>
               <select className="input" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
-                <option value="">All types</option>
+                <option value="">{t('events.allTypes')}</option>
                 {typeOptions.map((type) => (
                   <option key={type} value={type}>{type.replace(/_/g, ' ')}</option>
                 ))}
@@ -614,10 +541,10 @@ function EventsPageContent() {
 
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
             <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.6 }}>
-              Showing {visibleEvents.length} of {totalEvents} official records. {detailReadyCount} are full-detail ready.
+              {t('events.showing', { shown: visibleEvents.length, total: totalEvents })}
             </p>
             <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: 0 }}>
-              {lastSyncedAt ? `Last synced ${formatDateTime(lastSyncedAt)}` : 'Waiting for first sync'}
+              {lastSyncedAt ? `${t('common.updated')}: ${formatDateTime(lastSyncedAt)}` : ''}
             </p>
           </div>
 
@@ -747,15 +674,15 @@ function EventsPageContent() {
                 </div>
 
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 16 }}>
-                  {(selectedPrimarySource?.url || selectedEvent.source_url) && (
+                  {safeExternalUrl(selectedPrimarySource?.url || selectedEvent.source_url) && (
                     <a
-                      href={selectedPrimarySource?.url || selectedEvent.source_url || '#'}
+                      href={safeExternalUrl(selectedPrimarySource?.url || selectedEvent.source_url)!}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="btn btn-primary btn-sm"
                     >
                       <CheckCircle2 size={14} />
-                      Open source link
+                      {t('common.openSource')}
                     </a>
                   )}
                   {selectedGoogleMapsUrl && (
@@ -766,7 +693,7 @@ function EventsPageContent() {
                       className="btn btn-ghost btn-sm"
                     >
                       <MapPin size={14} />
-                      Open Google Maps
+                      {t('common.openMaps')}
                     </a>
                   )}
                 </div>

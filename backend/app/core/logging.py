@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud — Structured Logging
+SHARVAGYA.AI — Structured Logging
 JSON-structured logging using structlog for production observability.
 """
 
@@ -64,6 +64,9 @@ def setup_logging():
     # Suppress noisy loggers
     logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
     logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
+    # Low-level HTTP client logs include request details; never emit them.
+    for noisy in ("httpx", "httpcore", "hpack", "urllib3", "multipart", "asyncio"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
 
 
 def get_logger(name: str):

@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud - Chat service
+SHARVAGYA.AI - Chat service
 Free-first provider routing for the in-app AI assistant.
 """
 
@@ -12,11 +12,14 @@ from typing import Any, Optional
 from urllib.parse import quote
 import xml.etree.ElementTree as ET
 
+import os
+
 import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.domain_trust import CATEGORY_RANK, assess_url, is_suspicious_url, trust_rank
 from app.core.event_evidence import build_event_evidence_bundle, classify_reference_link
 from app.core.logging import get_logger
 from app.ingestion.rss import DEFAULT_FEEDS, fetch_rss_events
@@ -25,11 +28,6 @@ from app.models.event import Event
 logger = get_logger(__name__)
 
 
-OLLAMA_FALLBACK_URLS = [
-    "http://localhost:11434",
-    "http://127.0.0.1:11434",
-    "http://ollama:11434",
-]
 
 OLLAMA_FALLBACK_MODELS = [
     "llama3.1:8b",
@@ -142,6 +140,19 @@ EXPLAINER_HINTS = {
 }
 
 WEB_CONTEXT_STOPWORDS = {
+    "official",
+    "website",
+    "site",
+    "real",
+    "fake",
+    "genuine",
+    "verified",
+    "verify",
+    "link",
+    "url",
+    "www",
+    "com",
+    "service",
     "a",
     "an",
     "and",
@@ -199,6 +210,8 @@ WIKIPEDIA_SUMMARY_API = "https://en.wikipedia.org/api/rest_v1/page/summary"
 RSS_WEB_CONTEXT_FEED_NAMES = {
     "UN News - Peace and Security",
     "CISA Cyber Alerts",
+    "GDACS Disaster Alerts",
+    "USGS Significant Earthquakes",
 }
 
 
@@ -249,6 +262,13 @@ def _chat_system_prompt() -> str:
         "When official stored event context is provided, prioritize that over generic world knowledge. "
         "Use linked official sources for factual claims whenever possible. "
         "Treat search links as search tools, not as verified evidence. "
+        "Never state that an event happened in a place unless that record's own location or title names that place; "
+        "never state a date, time, distance, magnitude, count or any other number unless it is written in the provided records; "
+        "if no provided record matches the place the user asked about, say clearly that no verified record was found for it. "
+        "Never write, guess or reconstruct a website address yourself: only cite URLs that appear in the provided source list, "
+        "because made-up or look-alike addresses can lead users to phishing sites. "
+        "When a cited source is not marked verified, say clearly that it is unverified. "
+        "If several sites share a similar name, point only to the one marked official or verified. "
         "Only mention a direct video as verified when the source list marks it verified. "
         "Important product facts: Dashboard shows stored event summaries and verification indicators. "
         "Analytics shows event-timeline trends and event-type charts from stored records. "
@@ -331,6 +351,15 @@ async def _call_openai_compatible_provider(
 
     async with httpx.AsyncClient(timeout=httpx.Timeout(settings.AI_CHAT_TIMEOUT_SECONDS, connect=8.0)) as client:
         response = await client.post(f"{base_url.rstrip('/')}/chat/completions", json=payload, headers=headers)
+        if response.status_code == 429:
+            # Free tiers limit tokens per minute; honour a short Retry-After once.
+            try:
+                wait = float(response.headers.get("retry-after", "3"))
+            except ValueError:
+                wait = 3.0
+            if wait <= 8:
+                await asyncio.sleep(max(0.5, wait))
+                response = await client.post(f"{base_url.rstrip('/')}/chat/completions", json=payload, headers=headers)
         response.raise_for_status()
         data = response.json()
 
@@ -385,9 +414,21 @@ def _resolve_ollama_candidates(available_models: list[str]) -> list[str]:
     return _dedupe_strings(candidates)
 
 
+OLLAMA_HISTORY_TURNS = 8
+OLLAMA_THREADS = max(4, min(12, (os.cpu_count() or 8) - 2))
+
+
 async def _call_ollama(messages: list[dict[str, str]]) -> dict[str, str]:
-    candidate_urls = _dedupe_strings([settings.OLLAMA_BASE_URL, *OLLAMA_FALLBACK_URLS])
+    # One configured endpoint only: probing localhost fallbacks inside Docker
+    # just adds failed connections and delay.
+    candidate_urls = [settings.OLLAMA_BASE_URL]
     last_error: Optional[Exception] = None
+
+    # A CPU model must read the whole prompt on every request, so keep it lean:
+    # all system/context messages plus only the most recent conversation turns.
+    system_part = [m for m in messages if m.get("role") == "system"]
+    dialogue = [m for m in messages if m.get("role") != "system"][-OLLAMA_HISTORY_TURNS:]
+    messages = system_part + dialogue
 
     for base_url in candidate_urls:
         try:
@@ -408,11 +449,13 @@ async def _call_ollama(messages: list[dict[str, str]]) -> dict[str, str]:
                             "model": model,
                             "messages": messages,
                             "stream": False,
-                            "keep_alive": "30m",
+                            "keep_alive": -1,
                             "options": {
                                 "temperature": settings.AI_CHAT_TEMPERATURE,
                                 "top_p": 0.9,
-                                "num_predict": settings.AI_CHAT_MAX_TOKENS,
+                                "num_predict": min(settings.AI_CHAT_MAX_TOKENS, 400),
+                                "num_ctx": 4096,
+                                "num_thread": OLLAMA_THREADS,
                             },
                         },
                     )
@@ -426,7 +469,7 @@ async def _call_ollama(messages: list[dict[str, str]]) -> dict[str, str]:
                         "model": model,
                     }
             except Exception as exc:
-                logger.warning("ollama_chat_attempt_failed", base_url=base_url, model=model, error=str(exc))
+                logger.warning("ollama_chat_attempt_failed", base_url=base_url, model=model, error=f"{type(exc).__name__}: {str(exc)[:200]}")
                 last_error = exc
                 continue
 
@@ -612,7 +655,7 @@ def _build_local_intent_response(
     wants_compare = "dashboard" in lower and "analytics" in lower
     wants_about = _contains_any(
         lower,
-        ["what does this software do", "what can this software do", "about this software", "what is orvanta", "what is warops", "what is this software"],
+        ["what does this software do", "what can this software do", "about this software", "what is sharvagya", "what is sharvagya.ai", "what is this software"],
     )
     wants_verification = _contains_any(lower, ["real hai", "is this real", "genuine", "verified", "fake", "true information", "sab real"])
     wants_workflow = _contains_any(lower, ["kaise", "how do i", "how can i", "what should i do"])
@@ -1121,14 +1164,17 @@ def _normalize_chat_source(source: dict[str, Any]) -> dict[str, Any]:
         },
     )
 
-    if source.get("kind"):
-        base["kind"] = str(source.get("kind"))
-    if "category" in source and source.get("category"):
-        base["category"] = str(source.get("category"))
-    if "verified" in source:
-        base["verified"] = bool(source.get("verified"))
-    if source.get("reason"):
-        base["reason"] = str(source.get("reason"))
+    # Trust always comes from the real domain (classify_reference_link).
+    # A lookup result may only DOWNGRADE trust, never upgrade it: names and
+    # flags coming from external search APIs are spoofable.
+    if source.get("kind") and base.get("category") not in {"suspicious"}:
+        if not base.get("verified"):
+            base["kind"] = str(source.get("kind"))
+    if "verified" in source and source.get("verified") is False and base.get("verified"):
+        base["verified"] = False
+        base["category"] = "unverified"
+        if source.get("reason"):
+            base["reason"] = str(source.get("reason"))
     if source.get("published_at"):
         base["published_at"] = str(source.get("published_at"))
     if source.get("snippet"):
@@ -1138,8 +1184,19 @@ def _normalize_chat_source(source: dict[str, Any]) -> dict[str, Any]:
 
 
 def _prepare_sources(sources: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Classify, drop phishing look-alikes, and rank official sources first."""
     deduped = _dedupe_sources(sources)
-    return [_normalize_chat_source(source) for source in deduped]
+    normalized = [_normalize_chat_source(source) for source in deduped]
+    blocked = [item for item in normalized if item.get("category") == "suspicious"]
+    if blocked:
+        logger.warning(
+            "chat_sources_blocked",
+            count=len(blocked),
+            hosts=sorted({str(item.get("host")) for item in blocked})[:10],
+        )
+    safe = [item for item in normalized if item.get("category") != "suspicious"]
+    safe.sort(key=lambda item: CATEGORY_RANK.get(str(item.get("category")), 5))
+    return safe
 
 
 def _source_matches_query(source: dict[str, Any], query: str) -> bool:
@@ -1286,7 +1343,19 @@ async def _gather_official_event_context(
         reverse=True,
     )
 
-    matches = [event for event, score in ranked if score > 0][:3]
+    matches = [event for event, score in ranked if score >= 3][:3]
+    if not matches and not re.search(r"[A-Za-z]{3,}", message or ""):
+        # Question written in a non-Latin script (Hindi, Tamil, Arabic ...):
+        # keyword matching cannot work, so give the model the latest verified
+        # records with full details and let it pick only the ones that match.
+        recent = sorted(events, key=lambda e: e.event_date or e.created_at, reverse=True)[:6]
+        return {
+            "events": [],
+            "context_message": _build_official_event_context_message(message, recent)
+            + "\nThese are the latest verified records, not pre-filtered for the question: use only the ones whose own"
+            " location or title matches what the user asked about, and say so if none match.",
+            "sources": [],
+        }
     if not matches:
         return {"events": [], "context_message": "", "sources": []}
 
@@ -1298,34 +1367,45 @@ async def _gather_official_event_context(
 
 
 def _official_context_fallback(message: str, events: list[Event]) -> str:
+    """Readable, source-only answer used when no language model is available.
+
+    It states only what the verified records contain; the clickable sources
+    are attached separately so every line can be checked."""
     if not events:
         return ""
 
-    lines = [
-        f"I found {len(events)} official record(s) in your workspace related to \"{message}\".",
-    ]
+    def _when(event: Event) -> str:
+        value = event.event_date or event.ingested_at
+        return value.strftime("%d %b %Y, %H:%M UTC") if value else "time not stated"
 
-    for event in events[:2]:
-        evidence = build_event_evidence_bundle(event)
-        official_source = evidence.get("official_source") or {}
-        event_time = event.event_date.isoformat() if event.event_date else "time not available"
-        lines.append(
-            f"{event.title} | {_format_event_location(event)} | {event_time} | source: {official_source.get('url') or 'not stored'}"
-        )
-
-    lines.append(
-        "I can confirm only what is present in these official records. If you need more, open the linked source or the event detail view."
-    )
-    return "\n\n".join(lines)
+    lines = [f"Respected user, here is what your verified official records show ({len(events)} found):", ""]
+    for event in events[:5]:
+        location = _format_event_location(event)
+        parts = [part for part in [location if location and "not available" not in location.lower() else None, _when(event), f"severity {event.severity}/10"] if part]
+        lines.append(f"• {event.title}")
+        lines.append(f"  {' · '.join(parts)}")
+    lines.append("")
+    lines.append("Each item links to its official source below. I am showing only what these records say, without adding anything.")
+    return "\n".join(lines)
 
 
 async def _gather_web_sources(query: str) -> list[dict[str, str]]:
     google_search_card = _google_news_search_source(query)
 
+    def _ranked(items: list[dict[str, str]]) -> list[dict[str, str]]:
+        # Rank by real-domain trust BEFORE truncating so official sources are
+        # never pushed out by unverified results; drop look-alike domains.
+        safe = [item for item in items if not is_suspicious_url(item.get("url"))]
+        return sorted(safe, key=lambda item: trust_rank(item.get("url")))
+
     if settings.OFFICIAL_ONLY_MODE:
-        google_rss = await _fetch_google_news_rss_sources(query)
-        official_sources = await _fetch_rss_sources(query)
-        merged = _dedupe_sources([google_search_card, *google_rss, *official_sources])
+        results = await asyncio.gather(
+            _fetch_google_news_rss_sources(query),
+            _fetch_rss_sources(query),
+            return_exceptions=True,
+        )
+        gathered = [item for result in results if not isinstance(result, Exception) for item in result]
+        merged = _ranked(_dedupe_sources([*gathered, google_search_card]))
         return merged[: settings.AI_CHAT_WEB_MAX_RESULTS]
 
     tasks = [
@@ -1346,7 +1426,7 @@ async def _gather_web_sources(query: str) -> list[dict[str, str]]:
         sources.extend(result)
 
     relevant = [source for source in sources if _source_matches_query(source, query)]
-    deduped = _dedupe_sources([google_search_card, *relevant])
+    deduped = _ranked(_dedupe_sources([*relevant, google_search_card]))
     if deduped:
         return deduped[: settings.AI_CHAT_WEB_MAX_RESULTS]
     return [google_search_card]
@@ -1469,6 +1549,134 @@ def _should_attach_sources(message: str) -> bool:
     )
 
 
+_URL_OR_DOMAIN_RE = re.compile(
+    r"(https?://[^\s<>\"']+|(?<![@\w-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}(?:/[^\s<>\"']*)?)",
+    re.IGNORECASE,
+)
+
+_VERDICT_TEXT = {
+    "official": "is a verified official government or intergovernmental website",
+    "trusted_media": "is a verified established news organisation",
+    "reference": "is a community-edited reference site (useful, but not an official source)",
+    "search": "is a search tool, not a source of evidence",
+    "video": "is a video platform; the uploader's identity is not verified",
+    "unverified": "is not on SHARVAGYA.AI's verified list, so treat it with caution",
+    "suspicious": "looks like a phishing or look-alike site. Do not open it or enter any details",
+}
+
+
+def _build_link_check_response(message: str) -> Optional[str]:
+    """Answer 'is this link real?' questions from the domain-trust engine,
+    so verdicts are exact and never guessed by a language model."""
+    candidates = []
+    for match in _URL_OR_DOMAIN_RE.findall(message or ""):
+        candidate = match.rstrip(".,;:!?)]}")
+        if candidate.lower().endswith((".py", ".js", ".ts", ".json", ".md", ".txt")):
+            continue
+        if not candidate.lower().startswith(("http://", "https://")):
+            candidate = "https://" + candidate
+        if candidate not in candidates:
+            candidates.append(candidate)
+    if not candidates:
+        return None
+
+    lines = ["Respected user, here is the verification result from SHARVAGYA.AI's domain checker:"]
+    for url in candidates[:5]:
+        verdict = assess_url(url)
+        host = verdict.get("host") or url
+        line = f"- {host} {_VERDICT_TEXT.get(verdict['category'], 'could not be verified')}."
+        if verdict.get("imitates") and not str(verdict["imitates"]).startswith("an "):
+            line += f" The genuine site is {verdict['imitates']}."
+        elif verdict["category"] == "suspicious":
+            line += f" Reason: {verdict['reason']}."
+        lines.append(line)
+    lines.append(
+        "This check is based on the real domain name only, never on how a site describes itself. "
+        "Always confirm the address bar shows exactly the genuine domain before signing in anywhere."
+    )
+    return "\n".join(lines)
+
+
+_CONVERSATION_META_RE = re.compile(
+    r"(what did i (ask|say|tell)|what have i asked|you (said|told me)|earlier in (this|our) (chat|conversation)|"
+    r"(first|last|previous) (question|message)|this conversation|our conversation|summari[sz]e (our|this) chat|"
+    r"maine (pehle|pahle) kya|pichhl[ae] sawal|abhi kya pucha)",
+    re.IGNORECASE,
+)
+
+
+def _drop_repeated_question(history: list[dict[str, str]]) -> list[dict[str, str]]:
+    """If the latest question was asked before, remove the earlier question and
+    its old answer, so the model answers from fresh data instead of copying a
+    stale reply."""
+    if not history or history[-1].get("role") != "user":
+        return history
+    latest = " ".join(history[-1].get("content", "").lower().split())
+    kept: list[dict[str, str]] = []
+    skip_next_answer = False
+    for item in history[:-1]:
+        content = " ".join(item.get("content", "").lower().split())
+        if item.get("role") == "user" and content == latest:
+            skip_next_answer = True
+            continue
+        if skip_next_answer and item.get("role") == "assistant":
+            skip_next_answer = False
+            continue
+        skip_next_answer = False
+        kept.append(item)
+    return kept + [history[-1]]
+
+
+_RISK_QUESTION_RE = re.compile(
+    r"\b(risk|riskiest|dangerous|danger|safest|unsafe|unstable|instability|hotspot|worst|threat|country|countries|"
+    r"khatra|khatarnak|surakshit|desh)\b",
+    re.IGNORECASE,
+)
+
+
+async def _country_risk_context(
+    message: str, organization_id: Any, db: Optional[AsyncSession]
+) -> tuple[Optional[str], list[dict[str, Any]]]:
+    """Give the model the computed Country Risk Index when the user asks about
+    risk, plus the official links of the events it cites."""
+    if db is None or organization_id is None or not _RISK_QUESTION_RE.search(message or ""):
+        return None, []
+    from app.api.intel import compute_country_intel  # local import avoids a cycle
+
+    try:
+        intel = await compute_country_intel(db, organization_id)
+    except Exception as exc:
+        logger.warning("country_risk_context_failed", error=str(exc)[:200])
+        return None, []
+    if not intel.countries:
+        return None, []
+    lines = [
+        "SHARVAGYA.AI Country Risk Index (computed from verified official events, last 7 days). "
+        "Use these exact numbers when the user asks about country risk; do not invent other scores.",
+        f"Method: {intel.method}",
+    ]
+    for country in intel.countries[:8]:
+        top = "; ".join(
+            f"{event.title} (date {event.event_date:%d %b %Y %H:%M} UTC, severity {event.severity}/10)"
+            if event.event_date
+            else f"{event.title} (severity {event.severity}/10)"
+            for event in country.top_events[:2]
+        )
+        lines.append(
+            f"- {country.country}: index {country.index}/100 ({country.band}), {country.event_count} events, "
+            f"trend {country.trend}. Main events: {top}"
+        )
+    if intel.convergence:
+        lines.append("Convergence: " + "; ".join(f"{c.country} ({', '.join(c.event_types)})" for c in intel.convergence[:5]))
+    sources = [
+        {"title": event.title, "url": event.source_url, "source": country.country}
+        for country in intel.countries[:3]
+        for event in country.top_events[:2]
+        if event.source_url
+    ]
+    return chr(10).join(lines), sources
+
+
 async def generate_chat_response(
     message: str,
     history: Optional[list[dict[str, Any]]] = None,
@@ -1476,8 +1684,17 @@ async def generate_chat_response(
     client_tz_offset_minutes: Optional[int] = None,
     organization_id: Any = None,
     db: Optional[AsyncSession] = None,
+    memory_prompt: Optional[str] = None,
 ) -> dict[str, Any]:
     normalized_history = _normalize_history(message, history)
+    link_check = _build_link_check_response(message)
+    if link_check:
+        return {
+            "response": link_check,
+            "provider": "domain_trust",
+            "model": "deterministic",
+            "sources": [],
+        }
     local_response = _build_local_intent_response(
         message,
         normalized_history,
@@ -1493,22 +1710,32 @@ async def generate_chat_response(
         }
 
     chat_messages = [{"role": "system", "content": _chat_system_prompt()}]
-    official_context = await _gather_official_event_context(message, organization_id, db)
-    official_sources = _prepare_sources(official_context.get("sources") or [])
+    if memory_prompt:
+        chat_messages.append({"role": "system", "content": memory_prompt})
+    # Questions about the conversation itself need no event lookup; skipping it
+    # keeps unrelated records and links out of the answer.
+    conversational = bool(_CONVERSATION_META_RE.search(message or ""))
+    official_context = {} if conversational else await _gather_official_event_context(message, organization_id, db)
+    risk_context, risk_sources = (None, []) if conversational else await _country_risk_context(message, organization_id, db)
+    if risk_context:
+        chat_messages.append({"role": "system", "content": risk_context})
+    official_sources = _prepare_sources(risk_sources or official_context.get("sources") or [])
     if official_context.get("context_message"):
         chat_messages.append({"role": "system", "content": official_context["context_message"]})
 
     web_sources: list[dict[str, Any]] = []
 
-    if _should_try_web_context(message, normalized_history, client_now_iso, client_tz_offset_minutes):
+    if not conversational and _should_try_web_context(message, normalized_history, client_now_iso, client_tz_offset_minutes):
         web_sources = _prepare_sources(await _gather_web_sources(message))
         if web_sources:
             chat_messages.append({"role": "system", "content": _build_web_context_message(message, web_sources)})
 
     combined_sources = _prepare_sources([*official_sources, *web_sources])
     has_evidence = bool(combined_sources)
-    response_sources = combined_sources if _should_attach_sources(message) else []
-    chat_messages.extend(normalized_history)
+    # Verified records used as context are always shown so every answer can be
+    # checked; general web links only when the user asks for links/sources.
+    response_sources = combined_sources if _should_attach_sources(message) else official_sources[:5]
+    chat_messages.extend(_drop_repeated_question(normalized_history))
     provider_errors: list[str] = []
 
     for provider in _provider_order():
@@ -1562,8 +1789,8 @@ async def generate_chat_response(
             if provider == "local":
                 break
         except Exception as exc:
-            logger.warning("chat_provider_failed", provider=provider, error=str(exc))
-            provider_errors.append(f"{provider}: {exc}")
+            logger.warning("chat_provider_failed", provider=provider, error=f"{type(exc).__name__}: {str(exc)[:200]}")
+            provider_errors.append(f"{provider}: {type(exc).__name__}")
 
     if official_context.get("events"):
         if provider_errors:
@@ -1576,7 +1803,8 @@ async def generate_chat_response(
             ),
             "provider": "official_context_fallback",
             "model": "stored_official_records",
-            "sources": response_sources,
+            # Always attach the official sources here: the answer is built only from them.
+            "sources": official_sources[:5],
         }
 
     if web_sources:

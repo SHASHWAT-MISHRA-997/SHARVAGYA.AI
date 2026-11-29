@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud — ACLED Data Ingestion
+SHARVAGYA.AI — ACLED Data Ingestion
 Fetches conflict data from the Armed Conflict Location & Event Data Project.
 Falls back to simulated realistic data if API key is not configured.
 """

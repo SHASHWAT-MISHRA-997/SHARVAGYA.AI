@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud — Alerts API Routes
+SHARVAGYA.AI — Alerts API Routes
 """
 
 from fastapi import APIRouter, Depends, HTTPException, Query

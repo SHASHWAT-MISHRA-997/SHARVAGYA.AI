@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud — User Model
+SHARVAGYA.AI — User Model
 """
 
 import uuid

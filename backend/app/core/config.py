@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud - Application configuration
+SHARVAGYA.AI - Application configuration
 Loads environment variables with sensible defaults.
 """
 
@@ -7,7 +7,7 @@ from typing import List, Optional
 import json
 
 from pydantic import field_validator
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -18,8 +18,8 @@ class Settings(BaseSettings):
     API_V1_PREFIX: str = "/api/v1"
 
     # Database
-    DATABASE_URL: str = "postgresql+asyncpg://warops:warops_secret@localhost:5432/warops_db"
-    DATABASE_URL_SYNC: str = "postgresql://warops:warops_secret@localhost:5432/warops_db"
+    DATABASE_URL: str = "postgresql+asyncpg://sharvagya:sharvagya_secret@localhost:5432/sharvagya_db"
+    DATABASE_URL_SYNC: str = "postgresql://sharvagya:sharvagya_secret@localhost:5432/sharvagya_db"
     SQL_ECHO: bool = False
 
     # Redis
@@ -29,8 +29,8 @@ class Settings(BaseSettings):
     JWT_SECRET_KEY: str = "change-this-to-a-random-64-char-string-in-production"
     JWT_ALGORITHM: str = "HS256"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
-    JWT_ISSUER: str = "orvanta-api"
-    JWT_AUDIENCE: str = "orvanta-client"
+    JWT_ISSUER: str = "sharvagya-api"
+    JWT_AUDIENCE: str = "sharvagya-client"
 
     # CORS
     BACKEND_CORS_ORIGINS: List[str] = [
@@ -96,37 +96,27 @@ class Settings(BaseSettings):
     NVIDIA_MODEL: str = "openai/gpt-oss-20b"
 
     AI_CHAT_PROVIDER_ORDER: str = "groq,openrouter,nvidia,ollama,local"
-    AI_CHAT_HISTORY_LIMIT: int = 8
-    AI_CHAT_MAX_TOKENS: int = 420
+    AI_CHAT_HISTORY_LIMIT: int = 30
+    AI_CHAT_MAX_TOKENS: int = 700
     AI_CHAT_TIMEOUT_SECONDS: float = 45.0
     AI_CHAT_TEMPERATURE: float = 0.2
     OLLAMA_CHAT_ATTEMPT_TIMEOUT_SECONDS: float = 12.0
     AI_CHAT_ENABLE_WEB_CONTEXT: bool = True
     AI_CHAT_WEB_MAX_RESULTS: int = 4
     AI_CHAT_WEB_LOOKUP_TIMEOUT_SECONDS: float = 10.0
-    AI_CHAT_MAX_HISTORY_ITEMS: int = 12
-
-    # ChromaDB
-    CHROMA_HOST: str = "localhost"
-    CHROMA_PORT: int = 8000
+    AI_CHAT_MAX_HISTORY_ITEMS: int = 40
 
     # SMTP
     SMTP_HOST: str = "smtp.gmail.com"
     SMTP_PORT: int = 587
     SMTP_USER: Optional[str] = None
     SMTP_PASSWORD: Optional[str] = None
-    SMTP_FROM: str = "noreply@orvanta.local"
+    SMTP_FROM: str = "noreply@sharvagya.local"
     SMTP_STARTTLS: bool = True
     SMTP_USE_TLS: bool = False
     SMTP_INBOX_URL: Optional[str] = None
     FRONTEND_URL: str = "http://localhost:3000"
     GOOGLE_CLIENT_ID: Optional[str] = None
-    CLERK_ISSUER: Optional[str] = None
-    CLERK_SECRET_KEY: Optional[str] = None
-    CLERK_DEFAULT_ORG_ID: Optional[str] = None
-    SUPABASE_URL: Optional[str] = None
-    SUPABASE_JWT_ISSUER: Optional[str] = None
-    SUPABASE_JWT_AUDIENCE: Optional[str] = "authenticated"
 
     # ACLED
     ACLED_API_KEY: Optional[str] = None
@@ -138,11 +128,12 @@ class Settings(BaseSettings):
     # Source policy
     OFFICIAL_ONLY_MODE: bool = True
     AUTO_INGEST_ENABLED: bool = False
-    LIVE_SYNC_COOLDOWN_MINUTES: int = 5
+    LIVE_SYNC_COOLDOWN_MINUTES: int = 1
     LIVE_SYNC_MAX_PER_FEED: int = 12
     LIVE_SYNC_BACKLOG_LIMIT: int = 150
     LIVE_SYNC_AUTO_ENABLED: bool = True
-    LIVE_SYNC_AUTO_INTERVAL_SECONDS: int = 300
+    LIVE_SYNC_AUTO_INTERVAL_SECONDS: int = 120
+    LIVE_EVENT_MAX_AGE_DAYS: int = 30
 
     @field_validator("ALLOWED_HOSTS", mode="before")
     @classmethod
@@ -164,10 +155,7 @@ class Settings(BaseSettings):
                 return [item.strip().lower() for item in value.split(",") if item.strip()]
         return value
 
-    class Config:
-        env_file = ".env"
-        case_sensitive = True
-        extra = "ignore"
+    model_config = SettingsConfigDict(env_file=".env", case_sensitive=True, extra="ignore")
 
 
 settings = Settings()

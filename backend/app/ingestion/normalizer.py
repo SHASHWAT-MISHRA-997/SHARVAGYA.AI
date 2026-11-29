@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud — Data Normalizer
+SHARVAGYA.AI — Data Normalizer
 Normalizes and deduplicates events from multiple sources into a consistent format.
 """
 

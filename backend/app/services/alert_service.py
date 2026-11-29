@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud — Alert Service
+SHARVAGYA.AI — Alert Service
 Alert creation, management, and delivery via WebSocket/email/webhook.
 """
 

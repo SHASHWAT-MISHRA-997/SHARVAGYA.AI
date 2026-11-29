@@ -15,47 +15,15 @@ from datetime import datetime
 from typing import Any, Optional
 from urllib.parse import quote
 
-from app.core.source_trust import OFFICIAL_FEEDS, OFFICIAL_HOSTS, classify_source, normalize_host
+from app.core.domain_trust import (
+    SEARCH_DOMAINS as SEARCH_HOSTS,
+    TRUSTED_MEDIA_DOMAINS as TRUSTED_MEDIA_HOSTS,
+    VIDEO_DOMAINS as VIDEO_HOSTS,
+    assess_url,
+)
+from app.core.source_trust import classify_source, normalize_host
 
 
-TRUSTED_MEDIA_FEEDS = {
-    "bbc world",
-    "reuters world",
-    "al jazeera",
-    "sipri news",
-    "crisis group",
-}
-
-TRUSTED_MEDIA_HOSTS = {
-    "apnews.com",
-    "aljazeera.com",
-    "bbc.co.uk",
-    "bbc.com",
-    "bloomberg.com",
-    "ft.com",
-    "france24.com",
-    "reuters.com",
-    "reutersagency.com",
-    "thehindu.com",
-    "washingtonpost.com",
-    "wsj.com",
-    "nytimes.com",
-}
-
-VIDEO_HOSTS = {
-    "youtube.com",
-    "youtu.be",
-    "m.youtube.com",
-    "vimeo.com",
-}
-
-SEARCH_HOSTS = {
-    "google.com",
-    "news.google.com",
-    "youtube.com",
-    "www.google.com",
-    "www.youtube.com",
-}
 
 
 def _text(value: Any) -> str:
@@ -248,18 +216,14 @@ def _extract_source_time(event: Any) -> Optional[str]:
     return None
 
 
-def _official_context_hint(source: Any, raw: dict[str, Any]) -> bool:
-    source_name = _lower(source)
-    feed_name = _lower(raw.get("feed") or raw.get("source_name") or raw.get("name"))
-    explicit_verified = raw.get("verified") is True or raw.get("channel_verified") is True
-
-    if explicit_verified:
-        return True
-    if feed_name in OFFICIAL_FEEDS:
-        return True
-    if source_name and source_name in OFFICIAL_FEEDS:
-        return True
-    return False
+def _feed_provenance(raw: dict[str, Any]) -> Optional[str]:
+    """Category of the feed this record was crawled from, judged by the feed's
+    real domain (set by our own crawler), never by its display name."""
+    feed_url = raw.get("feed_url")
+    if not feed_url:
+        return None
+    category = assess_url(feed_url)["category"]
+    return category if category in {"official", "trusted_media"} else None
 
 
 def classify_reference_link(
@@ -271,128 +235,53 @@ def classify_reference_link(
 ) -> dict[str, Any]:
     raw = raw or {}
     clean_url = _text(url)
-    host = normalize_host(clean_url)
+    verdict = assess_url(clean_url)
+    host = verdict["host"]
+    category = verdict["category"]
     source_label = _text(source)
-    source_name = _lower(source)
-    feed_name = _lower(raw.get("feed") or raw.get("source_name") or raw.get("name") or source_label)
-    official_hint = _official_context_hint(source_label, raw)
+    published_at = _format_datetime(raw.get("published_at") or raw.get("published"))
+
+    base = {
+        "url": clean_url,
+        "host": host,
+        "published_at": published_at,
+        "reason": verdict["reason"],
+        "imitates": verdict.get("imitates"),
+    }
 
     if not clean_url:
-        return {
-            "title": title or source_label or "Source",
-            "url": "",
-            "source": source_label or "Source",
-            "host": host or None,
-            "kind": "reference",
-            "category": "unverified",
-            "verified": False,
-            "reason": "Missing URL",
-            "published_at": _format_datetime(raw.get("published_at") or raw.get("published")),
-        }
+        return {**base, "title": title or source_label or "Source", "url": "", "source": source_label or "Source",
+                "kind": "reference", "category": "unverified", "verified": False}
 
-    if host in VIDEO_HOSTS:
-        if official_hint:
-            return {
-                "title": title or "Official video",
-                "url": clean_url,
-                "source": source_label or "Official channel",
-                "host": host,
-                "kind": "video",
-                "category": "official_video",
-                "verified": True,
-                "reason": "Official video hint provided by the source payload",
-                "published_at": _format_datetime(raw.get("published_at") or raw.get("published")),
-            }
-        if source_name in TRUSTED_MEDIA_FEEDS or feed_name in TRUSTED_MEDIA_FEEDS:
-            return {
-                "title": title or "Trusted media video",
-                "url": clean_url,
-                "source": source_label or "Trusted media channel",
-                "host": host,
-                "kind": "video",
-                "category": "trusted_video",
-                "verified": True,
-                "reason": "Trusted media feed linked this video",
-                "published_at": _format_datetime(raw.get("published_at") or raw.get("published")),
-            }
-        return {
-            "title": title or "Video link",
-            "url": clean_url,
-            "source": source_label or "Video source",
-            "host": host,
-            "kind": "video",
-            "category": "unverified_video",
-            "verified": False,
-            "reason": "Video host is present but no official verification hint was stored",
-            "published_at": _format_datetime(raw.get("published_at") or raw.get("published")),
-        }
+    if category == "suspicious":
+        # Never present a look-alike / phishing link as a usable source.
+        return {**base, "title": title or "Blocked link", "source": host or "Unknown",
+                "kind": "blocked", "category": "suspicious", "verified": False}
 
-    if host and (host.endswith(".gov") or host.endswith(".mil") or host in OFFICIAL_HOSTS):
-        return {
-            "title": title or "Official source",
-            "url": clean_url,
-            "source": source_label or host,
-            "host": host,
-            "kind": "official",
-            "category": "official",
-            "verified": True,
-            "reason": f"Official host: {host}",
-            "published_at": _format_datetime(raw.get("published_at") or raw.get("published")),
-        }
+    if category == "video":
+        provenance = _feed_provenance(raw)
+        if provenance:
+            return {**base, "title": title or "Video", "source": source_label or host,
+                    "kind": "video", "category": "official_video" if provenance == "official" else "trusted_video",
+                    "verified": True,
+                    "reason": f"Linked directly by the verified feed at {normalize_host(raw.get('feed_url'))}"}
+        return {**base, "title": title or "Video link", "source": source_label or host,
+                "kind": "video", "category": "unverified_video", "verified": False}
 
-    if feed_name and feed_name in OFFICIAL_FEEDS:
-        return {
-            "title": title or "Official feed item",
-            "url": clean_url,
-            "source": source_label or feed_name,
-            "host": host or None,
-            "kind": "official",
-            "category": "official",
-            "verified": True,
-            "reason": f"Official feed: {source_label or feed_name}",
-            "published_at": _format_datetime(raw.get("published_at") or raw.get("published")),
-        }
+    if category == "official":
+        return {**base, "title": title or "Official source", "source": source_label or host,
+                "kind": "official", "category": "official", "verified": True}
 
-    if host and (
-        host in TRUSTED_MEDIA_HOSTS
-        or any(host == trusted or host.endswith(f".{trusted}") for trusted in TRUSTED_MEDIA_HOSTS)
-    ):
-        return {
-            "title": title or "Trusted media coverage",
-            "url": clean_url,
-            "source": source_label or host,
-            "host": host,
-            "kind": "coverage",
-            "category": "trusted_media",
-            "verified": True,
-            "reason": f"Trusted media host: {host}",
-            "published_at": _format_datetime(raw.get("published_at") or raw.get("published")),
-        }
+    if category == "trusted_media":
+        return {**base, "title": title or "Trusted media coverage", "source": source_label or host,
+                "kind": "coverage", "category": "trusted_media", "verified": True}
 
-    if host in SEARCH_HOSTS:
-        return {
-            "title": title or "Search tool",
-            "url": clean_url,
-            "source": source_label or host,
-            "host": host,
-            "kind": "search",
-            "category": "search",
-            "verified": False,
-            "reason": "Search tool link",
-            "published_at": None,
-        }
+    if category == "search":
+        return {**base, "title": title or "Search tool", "source": source_label or host,
+                "kind": "search", "category": "search", "verified": False, "published_at": None}
 
-    return {
-        "title": title or "Reference",
-        "url": clean_url,
-        "source": source_label or host or "Reference",
-        "host": host or None,
-        "kind": "reference",
-        "category": "unverified",
-        "verified": False,
-        "reason": "No official or trusted-media match found",
-        "published_at": _format_datetime(raw.get("published_at") or raw.get("published")),
-    }
+    return {**base, "title": title or "Reference", "source": source_label or host or "Reference",
+            "kind": "reference", "category": "unverified", "verified": False}
 
 
 def _append_candidate(

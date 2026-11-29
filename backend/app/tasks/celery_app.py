@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud — Celery App Configuration
+SHARVAGYA.AI — Celery App Configuration
 """
 
 from celery import Celery
@@ -7,7 +7,7 @@ from celery.schedules import crontab
 from app.core.config import settings
 
 celery_app = Celery(
-    "warops",
+    "sharvagya",
     broker=settings.REDIS_URL,
     backend=settings.REDIS_URL,
     include=[
@@ -24,6 +24,13 @@ celery_app.conf.update(
     task_track_started=True,
     task_acks_late=True,
     worker_prefetch_multiplier=1,
+    broker_connection_retry_on_startup=True,
+    # App logs go to stdout via structlog; do not relabel them as WARNING.
+    worker_redirect_stdouts_level="INFO",
+    worker_hijack_root_logger=False,
+    result_expires=3600,
+    task_time_limit=300,
+    task_soft_time_limit=240,
 )
 
 # Periodic task schedule

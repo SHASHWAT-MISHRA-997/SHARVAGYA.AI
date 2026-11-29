@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud - Live official sync helpers
+SHARVAGYA.AI - Live official sync helpers
 """
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -16,7 +16,8 @@ from app.core.logging import get_logger
 from app.db.database import AsyncSessionLocal
 from app.ingestion.normalizer import normalize_and_deduplicate
 from app.ingestion.rss import fetch_rss_events
-from app.models.event import Event
+from app.models.alert import Alert
+from app.models.event import Event, EventSource
 from app.models.risk_score import RiskScore
 from app.services.automation import process_risk_automations
 from app.services.risk_engine import upsert_risk_score
@@ -185,12 +186,38 @@ async def backfill_official_scores_and_alerts(
         )
 
 
+async def prune_stale_feed_events(organization_id: UUID, db: AsyncSession) -> int:
+    """Remove crawled feed records older than LIVE_EVENT_MAX_AGE_DAYS.
+
+    Keeps the workspace "live": old news is never shown as current. Only
+    automatically crawled feed records are pruned (never manual entries);
+    their auto-generated alerts go with them, and risk scores cascade.
+    """
+    cutoff = datetime.now(timezone.utc) - timedelta(days=settings.LIVE_EVENT_MAX_AGE_DAYS)
+    stale_ids = (
+        select(Event.id)
+        .where(
+            Event.organization_id == organization_id,
+            Event.source == EventSource.RSS,
+            func.coalesce(Event.event_date, Event.ingested_at) < cutoff,
+        )
+    )
+    await db.execute(delete(Alert).where(Alert.organization_id == organization_id, Alert.event_id.in_(stale_ids)))
+    result = await db.execute(delete(Event).where(Event.id.in_(stale_ids)))
+    pruned = result.rowcount or 0
+    if pruned:
+        await db.commit()
+        logger.info("stale_feed_events_pruned", organization_id=str(organization_id), pruned=pruned)
+    return pruned
+
+
 async def sync_official_live_events(
     organization_id: UUID,
     db: AsyncSession,
     force: bool = False,
 ) -> dict:
     now = datetime.now(timezone.utc)
+    await prune_stale_feed_events(organization_id, db)
     latest_ingested_at = await _get_latest_ingested_at(organization_id, db)
     official_event_count = await _count_official_events(organization_id, db)
     official_risk_count = await _count_official_risk_scores(organization_id, db)

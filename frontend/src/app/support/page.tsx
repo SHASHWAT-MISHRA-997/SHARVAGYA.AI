@@ -9,7 +9,7 @@ export const metadata = {
 
 export default function SupportPage() {
   return (
-    <main className="auth-container">
+    <main className="auth-container auth-simple">
       <article className="auth-card" style={{ maxWidth: 760 }}>
         <h1 className="brand-wordmark brand-wordmark-auth">SHARVAGYA.AI</h1>
         <h2 style={{ marginTop: 18 }}>Support</h2>

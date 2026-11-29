@@ -1,5 +1,5 @@
 """
-ORVANTA Cloud — Organization & Membership Models
+SHARVAGYA.AI — Organization & Membership Models
 """
 
 import uuid

@@ -1,9 +1,14 @@
 'use client';
 
 import Link from 'next/link';
+import { useI18n } from '@/lib/i18n';
+import CountryRiskPanel from '@/components/CountryRiskPanel';
 import { useCallback, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { riskAPI, dashboardAPI, eventsAPI } from '@/lib/api';
+import { safeExternalUrl } from '@/lib/safe-url';
+import { CHART_TOOLTIP_LABEL_STYLE, CHART_TOOLTIP_STYLE } from '@/lib/chart-theme';
+import { hasSession } from '@/lib/session';
 import {
   BarChart3, TrendingUp, PieChart as PieIcon, Target,
   RotateCcw, RefreshCw, ShieldCheck, Clock3, Sparkles,
@@ -98,6 +103,7 @@ function buildRiskHeadline(score: any) {
 }
 
 export default function AnalyticsPage() {
+  const { t } = useI18n();
   const [trends, setTrends] = useState<any[]>([]);
   const [stats, setStats] = useState<any>(null);
   const [riskScores, setRiskScores] = useState<any>(null);
@@ -111,7 +117,7 @@ export default function AnalyticsPage() {
   const [refreshSeconds, setRefreshSeconds] = useState(15);
 
   const load = useCallback(async (rangeDays = days, sync = false, force = false) => {
-    if (typeof window !== 'undefined' && !localStorage.getItem('warops_token')) {
+    if (!hasSession()) {
       setLoading(false);
       return;
     }
@@ -226,10 +232,8 @@ export default function AnalyticsPage() {
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Analytics</h1>
-          <p className="page-subtitle">
-            Dedicated trend analysis from stored risk scores and aggregated event records. {autoRefreshEnabled ? `Live refresh ${refreshSeconds}s.` : 'Live refresh paused.'}
-          </p>
+          <h1 className="page-title">{t('analytics.title')}</h1>
+          <p className="page-subtitle">{t('analytics.subtitle')}</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {[7, 14, 30, 90].map((range) => (
@@ -247,55 +251,18 @@ export default function AnalyticsPage() {
           </button>
           <button className="btn btn-ghost btn-sm" onClick={handleRefresh}>
             <RefreshCw size={14} />
-            Refresh
+            {t('common.refresh')}
           </button>
         </div>
       </div>
 
-      {(liveMessage || lastSyncedAt) && (
-        <motion.div
-          className="glass-card"
-          style={{ marginBottom: 24, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.7 }}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-        >
-          {liveMessage || 'Live analytics checked.'}
-          {lastSyncedAt ? ` Last sync ${formatDateTime(lastSyncedAt)}.` : ''}
-        </motion.div>
-      )}
+      <CountryRiskPanel refreshSeconds={Math.max(30, refreshSeconds)} />
 
-      <motion.div
-        className="glass-card"
-        style={{ marginBottom: 24 }}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-      >
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
-          <div>
-            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <ShieldCheck size={18} style={{ color: 'var(--accent-emerald)' }} />
-              Data Provenance
-            </h3>
-            <p style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6, maxWidth: 760 }}>
-              These analytics use official stored records for your organization. The trend chart plots real event days with stored risk scores instead
-              of stretching empty dates across the graph. Timeline Replay uses official event timestamps from the stored record, and Risk Score
-              Explainability breaks down the same stored severity, confidence, proximity, time-decay, regional, and supply-chain factors used by the backend.
-              Full-detail ready records: {stats?.detail_ready_events || 0}. Watchlist alerts created on sync are merged into the same alert queue.
-            </p>
-          </div>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)', textAlign: 'right' }}>
-            <div>{loading ? 'Refreshing analytics...' : 'Showing actual stored metrics'}</div>
-            <div>Current as of {formatDateTime(stats?.generated_at)}</div>
-          </div>
-        </div>
-      </motion.div>
-
-      <div className="grid-4" style={{ marginBottom: 24 }}>
+      <div className="grid-3" style={{ marginBottom: 24 }}>
         {[
           { label: 'Avg Risk Score', value: riskScores?.average_score?.toFixed(1) || '--', icon: Target, color: 'var(--accent-indigo)' },
           { label: 'Critical Risks', value: riskScores?.critical_count || 0, icon: TrendingUp, color: 'var(--accent-rose)' },
           { label: 'High Risks', value: riskScores?.high_count || 0, icon: BarChart3, color: 'var(--accent-amber)' },
-          { label: 'Events Tracked', value: stats?.total_events || 0, icon: PieIcon, color: 'var(--accent-cyan)' },
         ].map((card, i) => (
           <motion.div
             key={card.label}
@@ -348,9 +315,9 @@ export default function AnalyticsPage() {
                   domain={[0, chartMaxEventCount]}
                 />
                 <Tooltip
-                  contentStyle={{ background: '#1f2937', border: '1px solid #374151', borderRadius: 8, color: '#f9fafb' }}
-                  labelFormatter={(label) => formatDateTime(label)}
-                  formatter={(value: any, name: string) => {
+                  contentStyle={CHART_TOOLTIP_STYLE} labelStyle={CHART_TOOLTIP_LABEL_STYLE}
+                  labelFormatter={(label) => formatDateTime(label == null ? null : String(label))}
+                  formatter={(value: any, name: any) => {
                     if (name === 'Avg Score') {
                       return [value == null ? 'Not available' : value, name];
                     }
@@ -387,7 +354,7 @@ export default function AnalyticsPage() {
                       <Cell key={entry.level} fill={riskColors[entry.level] || '#6366f1'} />
                     ))}
                   </Pie>
-                  <Tooltip contentStyle={{ background: '#1f2937', border: '1px solid #374151', borderRadius: 8, color: '#f9fafb' }} />
+                  <Tooltip contentStyle={CHART_TOOLTIP_STYLE} labelStyle={CHART_TOOLTIP_LABEL_STYLE} />
                 </PieChart>
               </ResponsiveContainer>
               <div style={{ display: 'flex', justifyContent: 'center', gap: 16, marginTop: 8, flexWrap: 'wrap' }}>
@@ -414,7 +381,7 @@ export default function AnalyticsPage() {
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(75,85,99,0.2)" />
                 <XAxis type="number" tick={{ fill: '#6b7280', fontSize: 11 }} />
                 <YAxis type="category" dataKey="event_type" tick={{ fill: '#9ca3af', fontSize: 11 }} width={110} />
-                <Tooltip contentStyle={{ background: '#1f2937', border: '1px solid #374151', borderRadius: 8, color: '#f9fafb' }} />
+                <Tooltip contentStyle={CHART_TOOLTIP_STYLE} labelStyle={CHART_TOOLTIP_LABEL_STYLE} />
                 <Bar dataKey="count" radius={[0, 4, 4, 0]}>
                   {(stats?.events_by_type || []).map((_: any, i: number) => (
                     <Cell key={i} fill={COLORS[i % COLORS.length]} />
@@ -558,10 +525,10 @@ export default function AnalyticsPage() {
 
                     <div style={{ marginTop: 10, fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
                       Evidence contribution: {officialSource?.source || (event ? getEventSourceLabel(event) : 'Stored source not available')}.
-                      {officialSource?.url && (
+                      {safeExternalUrl(officialSource?.url) && (
                         <>
                           {' '}
-                          <a href={officialSource.url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-cyan)' }}>
+                          <a href={safeExternalUrl(officialSource?.url)!} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-cyan)' }}>
                             Open source
                           </a>
                         </>

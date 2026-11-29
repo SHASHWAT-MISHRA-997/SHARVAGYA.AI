@@ -5,7 +5,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useTheme } from './ThemeProvider';
 import {
-  buildGoogleMapsUrl,
+  buildCoordinateMapsUrl,
   escapeHtml,
   formatDateTime,
   getRecordActivityLabel,
@@ -16,6 +16,7 @@ import {
   hasCountryValue,
   hasLocationValue,
 } from '@/lib/event-utils';
+import { safeExternalUrl } from '@/lib/safe-url';
 
 interface MapEvent {
   id?: string;
@@ -41,6 +42,8 @@ interface MapEvent {
   updatedAt?: string;
 }
 
+const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+
 function severityColor(severity: number): string {
   if (severity >= 8) return '#f43f5e';
   if (severity >= 6) return '#f59e0b';
@@ -59,19 +62,18 @@ export default function MapView({ events = [] }: { events: MapEvent[] }) {
 
     const map = L.map(mapRef.current, {
       center: [20, 30],
-      zoom: 2.5,
+      zoom: 2,
+      worldCopyJump: true,
       zoomControl: false,
-      attributionControl: false,
+      attributionControl: true,
     });
 
-    const initialUrl = theme === 'dark'
-      ? 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager_labels_under/{z}/{x}/{y}{r}.png'
-      : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-
-    const tileLayer = L.tileLayer(initialUrl, {
+    // OpenStreetMap's own tiles: free, no API key. Dark mode is a CSS filter
+    // on the tile pane, so the same tiles serve both themes.
+    const tileLayer = L.tileLayer(OSM_TILE_URL, {
       maxZoom: 18,
-      className: theme === 'dark' ? 'map-tiles-dark' : '',
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+      minZoom: 2,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
     }).addTo(map);
 
     tileLayerRef.current = tileLayer;
@@ -85,13 +87,6 @@ export default function MapView({ events = [] }: { events: MapEvent[] }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    if (!tileLayerRef.current) return;
-    const newUrl = theme === 'dark'
-      ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-      : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-    tileLayerRef.current.setUrl(newUrl);
-  }, [theme]);
 
   useEffect(() => {
     const map = mapInstanceRef.current;
@@ -126,9 +121,12 @@ export default function MapView({ events = [] }: { events: MapEvent[] }) {
       const country = escapeHtml(getCountryDisplayName(event.country));
       const type = escapeHtml(formatSourceLabel(event.type));
       const source = escapeHtml(formatSourceLabel(event.source));
-      const detailHref = event.detailHref || '/dashboard/events';
-      const sourceHref = event.sourceUrl ? escapeHtml(event.sourceUrl) : '';
-      const googleMapsHref = buildGoogleMapsUrl(event);
+      const detailHref = escapeHtml(event.detailHref && event.detailHref.startsWith('/') && !event.detailHref.startsWith('//') ? event.detailHref : '/dashboard/events');
+      const safeSource = safeExternalUrl(event.sourceUrl);
+      const sourceHref = safeSource ? escapeHtml(safeSource) : '';
+      const safeMaps = safeExternalUrl(buildCoordinateMapsUrl(event.lat, event.lng));
+      const googleMapsHref = safeMaps ? escapeHtml(safeMaps) : '';
+      const isOfficial = event.sourceStatus === 'official';
       const coordinateLabel = escapeHtml(getCoordinateLabel({ latitude: event.lat, longitude: event.lng }));
       const sourceTimeLabel = event.publishedAt ? escapeHtml(formatDateTime(event.publishedAt)) : 'Not supplied by source';
       const eventDateLabel = event.eventDate ? escapeHtml(formatDateTime(event.eventDate)) : 'Not available';
@@ -151,16 +149,18 @@ export default function MapView({ events = [] }: { events: MapEvent[] }) {
       
       // We manually build popup HTML so we adapt font color based on theme
       circle.bindPopup(`
-        <div style="font-family:Inter,sans-serif; font-size:13px; max-width:280px; color:${textColor}; ${bgStyle}">
+        <div style="font-family:inherit; font-size:13px; max-width:280px; color:${textColor}; ${bgStyle}">
           <div style="font-size:10px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:#9ca3af; margin-bottom:6px;">
             ${source}
           </div>
           <div style="color:var(--accent-indigo); font-size:14px; font-weight:800; line-height:1.45; margin-bottom:8px; word-break:break-word;">
             ${title}
           </div>
-          <div style="display:inline-flex; margin-bottom:8px; padding:4px 8px; border-radius:999px; background:rgba(16,185,129,0.16); color:#10b981; font-size:11px; font-weight:800;">
-            Official source
-          </div>
+          ${isOfficial ? `<div style="display:inline-flex; margin-bottom:8px; padding:4px 8px; border-radius:999px; background:rgba(16,185,129,0.16); color:#10b981; font-size:11px; font-weight:800;">
+            Official source verified
+          </div>` : `<div style="display:inline-flex; margin-bottom:8px; padding:4px 8px; border-radius:999px; background:rgba(245,158,11,0.16); color:#f59e0b; font-size:11px; font-weight:800;">
+            Not verified
+          </div>`}
           <div style="display:flex; flex-direction:column; gap:4px; line-height:1.45; margin-bottom:10px;">
             ${locationRows}
             <div><span style="color:#9ca3af;">Type:</span> ${type}</div>
@@ -180,12 +180,12 @@ export default function MapView({ events = [] }: { events: MapEvent[] }) {
               </span>
             `}
             ${googleMapsHref ? `
-              <a href="${googleMapsHref}" target="_blank" rel="noopener noreferrer" style="padding:5px 8px; border-radius:8px; background:rgba(16,185,129,0.16); color:${textColor}; text-decoration:none; font-weight:700; font-size:11px;">
+              <a href="${googleMapsHref}" target="_blank" rel="noopener noreferrer nofollow" style="padding:5px 8px; border-radius:8px; background:rgba(16,185,129,0.16); color:${textColor}; text-decoration:none; font-weight:700; font-size:11px;">
                 Google Maps
               </a>
             ` : ''}
             ${sourceHref ? `
-              <a href="${sourceHref}" target="_blank" rel="noopener noreferrer" style="padding:5px 8px; border-radius:8px; background:rgba(6,182,212,0.16); color:${textColor}; text-decoration:none; font-weight:700; font-size:11px;">
+              <a href="${sourceHref}" target="_blank" rel="noopener noreferrer nofollow" style="padding:5px 8px; border-radius:8px; background:rgba(6,182,212,0.16); color:${textColor}; text-decoration:none; font-weight:700; font-size:11px;">
                 Open source
               </a>
             ` : ''}
