@@ -116,8 +116,9 @@ Write-Step 'Verifying Docker Hub'
 foreach ($image in $images) {
     $localId = (docker image inspect $image.Local --format '{{.Id}}').Trim()
     $remote = "$($image.Remote):sha-$sha"
-    $digest = (docker image inspect $remote --format '{{index .RepoDigests 0}}').Trim()
-    if (-not $digest) { Stop-Publish "No Docker Hub digest for $remote" }
+    $digests = docker image inspect $remote --format '{{range .RepoDigests}}{{println .}}{{end}}'
+    $digest = $digests | Where-Object { $_ -like "$($image.Remote)@*" } | Select-Object -First 1
+    if (-not $digest) { Stop-Publish "Docker Hub did not return a digest for $remote" }
     Write-Host "$remote -> $digest (local id $($localId.Substring(7, 12)))"
 }
 
