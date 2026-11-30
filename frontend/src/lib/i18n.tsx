@@ -121,6 +121,21 @@ const en = {
   'manage.clearData': 'Delete all workspace data',
   'manage.lastSync': 'Last sync',
   'about.title': 'About SHARVAGYA.AI',
+  'brief.title': 'Today\'s briefing',
+  'brief.subtitle': 'Last 24 hours · verified official sources only',
+  'brief.empty': 'No new verified official events in the last 24 hours.',
+  'brief.email': 'Email me this briefing every morning',
+  'brief.emailHint': 'Sent daily at 07:30 IST (02:00 UTC). Turn it off anytime.',
+  'country.profile': 'Country profile',
+  'country.open': 'Open country profile',
+  'country.timeline': 'Verified events · last 30 days',
+  'country.displacement': 'Displacement (UNHCR)',
+  'country.refugees': 'Refugees',
+  'country.idps': 'Internally displaced',
+  'country.asylum': 'Asylum seekers',
+  'country.noIndex': 'No verified events in the last 7 days.',
+  'map.flat': 'Map',
+  'map.globe': '3D globe',
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -196,6 +211,21 @@ const hi: Record<TranslationKey, string> = {
   'manage.clearData': 'सारा वर्कस्पेस डेटा हटाएँ',
   'manage.lastSync': 'अंतिम सिंक',
   'about.title': 'SHARVAGYA.AI के बारे में',
+  'brief.title': 'आज की ब्रीफ़िंग',
+  'brief.subtitle': 'पिछले 24 घंटे · केवल सत्यापित आधिकारिक स्रोत',
+  'brief.empty': 'पिछले 24 घंटों में कोई नई सत्यापित आधिकारिक घटना नहीं।',
+  'brief.email': 'यह ब्रीफ़िंग मुझे हर सुबह ईमेल करें',
+  'brief.emailHint': 'रोज़ 07:30 IST (02:00 UTC) पर भेजी जाती है। कभी भी बंद करें।',
+  'country.profile': 'देश प्रोफ़ाइल',
+  'country.open': 'देश प्रोफ़ाइल खोलें',
+  'country.timeline': 'सत्यापित घटनाएँ · पिछले 30 दिन',
+  'country.displacement': 'विस्थापन (UNHCR)',
+  'country.refugees': 'शरणार्थी',
+  'country.idps': 'आंतरिक रूप से विस्थापित',
+  'country.asylum': 'शरण चाहने वाले',
+  'country.noIndex': 'पिछले 7 दिनों में कोई सत्यापित घटना नहीं।',
+  'map.flat': 'मानचित्र',
+  'map.globe': '3D ग्लोब',
 };
 
 export const TRANSLATION_KEYS = Object.keys(en) as TranslationKey[];

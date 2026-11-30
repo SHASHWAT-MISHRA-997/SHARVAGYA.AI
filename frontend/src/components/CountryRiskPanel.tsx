@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Globe2, Info, Layers, TrendingDown, TrendingUp, Minus } from 'lucide-react';
 import { intelAPI } from '@/lib/api';
-import { useTimeAgo } from '@/lib/i18n';
+import { useI18n, useTimeAgo } from '@/lib/i18n';
 import { formatSourceLabel, sanitizeStoredText } from '@/lib/event-utils';
 
 type CountryEvent = { id: string; title: string; event_type: string; severity: number; event_date?: string };
@@ -30,6 +30,7 @@ const BAND_COLOR: Record<CountryRisk['band'], string> = {
 const TREND_ICON = { rising: TrendingUp, falling: TrendingDown, steady: Minus };
 
 export default function CountryRiskPanel({ refreshSeconds = 60 }: { refreshSeconds?: number }) {
+  const { t } = useI18n();
   const timeAgo = useTimeAgo();
   const [countries, setCountries] = useState<CountryRisk[]>([]);
   const [convergence, setConvergence] = useState<Convergence[]>([]);
@@ -118,6 +119,11 @@ export default function CountryRiskPanel({ refreshSeconds = 60 }: { refreshSecon
                           <span style={{ color: 'var(--text-muted)' }}> · {event.severity}/10 · {timeAgo(event.event_date)}</span>
                         </li>
                       ))}
+                      <li style={{ marginTop: 4 }}>
+                        <Link href={`/dashboard/country/${encodeURIComponent(country.country)}`} className="btn btn-ghost btn-sm" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                          <Globe2 size={13} aria-hidden="true" /> {t('country.open')}
+                        </Link>
+                      </li>
                     </ul>
                   )}
                 </li>
@@ -146,7 +152,7 @@ export default function CountryRiskPanel({ refreshSeconds = 60 }: { refreshSecon
             {convergence.map((signal) => (
               <div key={signal.country} style={{ padding: 12, borderRadius: 12, border: '1px solid rgba(255,194,75,0.35)', background: 'rgba(255,194,75,0.06)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
-                  <strong style={{ fontSize: 14 }}>{signal.country}</strong>
+                  <Link href={`/dashboard/country/${encodeURIComponent(signal.country)}`} className="auth-link" style={{ fontSize: 14, fontWeight: 700 }}>{signal.country}</Link>
                   <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{signal.event_count} {signal.event_count === 1 ? 'event' : 'events'} · max {signal.max_severity}/10</span>
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '8px 0' }}>

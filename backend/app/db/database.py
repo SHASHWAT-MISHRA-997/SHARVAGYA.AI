@@ -62,6 +62,14 @@ async def get_db() -> AsyncSession:
 
 
 async def init_db():
-    """Initialize database tables."""
+    """Initialize database tables.
+
+    Several workers start at once; on PostgreSQL a transaction-scoped advisory
+    lock makes them create missing tables one at a time instead of racing.
+    """
     async with engine.begin() as conn:
+        if conn.dialect.name == "postgresql":
+            from sqlalchemy import text
+
+            await conn.execute(text("SELECT pg_advisory_xact_lock(724519)"))
         await conn.run_sync(Base.metadata.create_all)

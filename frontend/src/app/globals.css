@@ -1114,3 +1114,132 @@ select.input { cursor: pointer; }
 [dir='rtl'] .input-icon-wrap .input { padding-left: 16px; padding-right: 42px; }
 [dir='rtl'] .input-action { right: auto; left: 6px; }
 @media (max-width: 768px) { [dir='rtl'] .main-content { margin-right: 0; } }
+
+/* ── Daily briefing ── */
+.briefing-points {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  counter-reset: briefing;
+}
+
+.briefing-points > li {
+  position: relative;
+  padding-inline-start: 30px;
+  counter-increment: briefing;
+}
+
+.briefing-points > li::before {
+  content: counter(briefing);
+  position: absolute;
+  inset-inline-start: 0;
+  top: 1px;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #04101c;
+  background: var(--gradient-primary);
+}
+
+.briefing-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(46, 242, 166, 0.35);
+  background: rgba(46, 242, 166, 0.06);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+}
+
+.briefing-source > span:first-of-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.briefing-source-tag {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent-emerald);
+}
+
+.briefing-source:hover { border-color: var(--accent-emerald); color: var(--text-primary); }
+
+/* ── Country profile ── */
+.country-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.country-timeline {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 16px;
+}
+
+.country-timeline > li {
+  display: flex;
+  gap: 12px;
+  padding: 10px 6px;
+  border-top: 1px solid var(--border-primary);
+}
+
+.country-timeline-dot {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border: 1px solid;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+@media (max-width: 1000px) {
+  .country-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ── Map / 3D globe switch ── */
+.view-toggle {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--border-primary);
+  background: var(--bg-hover);
+}
+
+.view-toggle button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.view-toggle button.active {
+  background: var(--gradient-primary);
+  color: #04101c;
+}
+
+.view-toggle button:focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 2px; }

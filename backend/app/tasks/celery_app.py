@@ -12,6 +12,7 @@ celery_app = Celery(
     backend=settings.REDIS_URL,
     include=[
         "app.tasks.ingestion_tasks",
+        "app.tasks.briefing_tasks",
     ],
 )
 
@@ -59,5 +60,11 @@ if settings.LIVE_SYNC_AUTO_ENABLED:
         "task": "app.tasks.ingestion_tasks.live_sync_all_orgs",
         "schedule": float(settings.LIVE_SYNC_AUTO_INTERVAL_SECONDS),
     }
+
+# Daily briefing email at 02:00 UTC (07:30 IST), only to users who opted in.
+beat_schedule["daily-briefing-email"] = {
+    "task": "app.tasks.briefing_tasks.send_daily_briefings",
+    "schedule": crontab(hour=2, minute=0),
+}
 
 celery_app.conf.beat_schedule = beat_schedule

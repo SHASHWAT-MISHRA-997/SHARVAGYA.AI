@@ -4,11 +4,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { Activity, AlertTriangle, ArrowRight, Flame, Globe2, MapPin, Radio } from 'lucide-react';
+import { Activity, AlertTriangle, ArrowRight, Flame, Globe2, Map as MapIcon, MapPin, Radio } from 'lucide-react';
 import { dashboardAPI, eventsAPI } from '@/lib/api';
 import { hasSession } from '@/lib/session';
 import { useI18n, useTimeAgo } from '@/lib/i18n';
 import { getLiveUiPreferences } from '@/lib/live-ui-preferences';
+import BriefingCard from '@/components/BriefingCard';
 import {
   formatDateTime,
   formatLocation,
@@ -27,7 +28,14 @@ const MapView = dynamic(() => import('@/components/MapView'), {
   loading: () => <div className="skeleton" style={{ height: 420 }} />,
 });
 
+// three.js / globe.gl are only downloaded when the 3D globe is opened.
+const GlobeView = dynamic(() => import('@/components/GlobeView'), {
+  ssr: false,
+  loading: () => <div className="skeleton" style={{ height: 420 }} />,
+});
+
 const DAY_MS = 24 * 60 * 60 * 1000;
+const VIEW_KEY = 'sharvagya_map_view';
 
 function eventTime(event: any): number {
   const value = event.event_date || event.created_at;
@@ -51,6 +59,24 @@ export default function DashboardPage() {
   const [refreshSeconds, setRefreshSeconds] = useState(15);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [interests, setInterests] = useState<string[]>([]);
+  const [view, setView] = useState<'map' | 'globe'>('map');
+
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(VIEW_KEY) === 'globe') setView('globe');
+    } catch {
+      // storage unavailable: keep the flat map
+    }
+  }, []);
+
+  const chooseView = (next: 'map' | 'globe') => {
+    setView(next);
+    try {
+      localStorage.setItem(VIEW_KEY, next);
+    } catch {
+      // ignore
+    }
+  };
 
   const load = useCallback(async () => {
     if (!hasSession()) return;
@@ -164,16 +190,28 @@ export default function DashboardPage() {
         ))}
       </div>
 
+      <BriefingCard />
+
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.65fr) minmax(0, 1fr)', gap: 16 }} className="dash-grid">
         <section className="glass-card" style={{ padding: 18 }} aria-label={t('dash.map')}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12, gap: 12, flexWrap: 'wrap' }}>
             <h2 style={{ fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
               <MapPin size={17} color="var(--accent-cyan)" aria-hidden="true" /> {t('dash.map')}
             </h2>
-            <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{t('dash.mapHint')}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{t('dash.mapHint')}</span>
+              <div className="view-toggle" role="tablist" aria-label={t('dash.map')}>
+                <button type="button" role="tab" aria-selected={view === 'map'} className={view === 'map' ? 'active' : ''} onClick={() => chooseView('map')}>
+                  <MapIcon size={13} aria-hidden="true" /> {t('map.flat')}
+                </button>
+                <button type="button" role="tab" aria-selected={view === 'globe'} className={view === 'globe' ? 'active' : ''} onClick={() => chooseView('globe')}>
+                  <Globe2 size={13} aria-hidden="true" /> {t('map.globe')}
+                </button>
+              </div>
+            </div>
           </div>
-          <div style={{ height: 420, borderRadius: 14, overflow: 'hidden' }}>
-            <MapView events={mapEvents} />
+          <div style={{ height: 420, borderRadius: 14, overflow: 'hidden', background: view === 'globe' ? 'radial-gradient(circle at 50% 45%, rgba(34,211,238,0.10), transparent 62%)' : undefined }}>
+            {view === 'globe' ? <GlobeView events={mapEvents} /> : <MapView events={mapEvents} />}
           </div>
         </section>
 

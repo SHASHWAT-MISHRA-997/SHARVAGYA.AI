@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Calculator, Languages, RefreshCw, ShieldAlert, SlidersHorizontal, Tags, Timer, Trash2 } from 'lucide-react';
-import { alertsAPI, eventsAPI, organizationsAPI, riskAPI } from '@/lib/api';
+import { Calculator, Languages, Mail, RefreshCw, ShieldAlert, SlidersHorizontal, Tags, Timer, Trash2 } from 'lucide-react';
+import { alertsAPI, eventsAPI, intelAPI, organizationsAPI, riskAPI } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import LanguagePicker from '@/components/LanguagePicker';
 import { getLiveUiPreferences, saveLiveUiPreferences, type LiveUiPreferences } from '@/lib/live-ui-preferences';
@@ -70,9 +70,27 @@ export default function ManagePage() {
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [lastSync, setLastSync] = useState<string | null>(null);
 
+  const [briefingEmail, setBriefingEmail] = useState<{ enabled: boolean; email_available: boolean } | null>(null);
+
   useEffect(() => {
     setPreferences(getLiveUiPreferences());
+    intelAPI
+      .briefingSubscription()
+      .then((res) => setBriefingEmail(res.data))
+      .catch(() => setBriefingEmail(null));
   }, []);
+
+  const toggleBriefingEmail = async (enabled: boolean) => {
+    const previous = briefingEmail;
+    setBriefingEmail((current) => (current ? { ...current, enabled } : current));
+    try {
+      const res = await intelAPI.setBriefingSubscription(enabled, language);
+      setBriefingEmail(res.data);
+    } catch {
+      setBriefingEmail(previous);
+      setFeedback({ kind: 'error', text: 'Could not save the email setting. Please try again.' });
+    }
+  };
 
   const update = (patch: Partial<LiveUiPreferences>) => {
     setPreferences(saveLiveUiPreferences(patch));
@@ -149,6 +167,18 @@ export default function ManagePage() {
 
           {preferences && (
             <>
+              {briefingEmail && briefingEmail.email_available && (
+                <div style={row} id="briefing-email">
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <Mail size={15} aria-hidden="true" /> {t('brief.email')}
+                    </div>
+                    <div style={hint}>{t('brief.emailHint')}</div>
+                  </div>
+                  <Toggle checked={briefingEmail.enabled} onChange={(value) => void toggleBriefingEmail(value)} label={t('brief.email')} />
+                </div>
+              )}
+
               <div style={row}>
                 <div>
                   <div style={{ fontWeight: 600, fontSize: 14, display: 'flex', alignItems: 'center', gap: 8 }}>

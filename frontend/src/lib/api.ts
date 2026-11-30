@@ -117,6 +117,11 @@ export const developerAPI = {
 
 export const intelAPI = {
   countries: () => api.get('/intel/countries'),
+  country: (name: string) => api.get(`/intel/countries/${encodeURIComponent(name)}`),
+  briefing: (language: string) => api.get('/intel/briefing', { params: { language }, timeout: 90000 }),
+  briefingSubscription: () => api.get('/intel/briefing/subscription'),
+  setBriefingSubscription: (enabled: boolean, language: string) =>
+    api.put('/intel/briefing/subscription', { enabled, language }),
 };
 
 export const assistantAPI = {

@@ -6,9 +6,10 @@ from app.models.risk_score import RiskScore
 from app.models.alert import Alert
 from app.models.watchlist import Watchlist
 from app.models.chat import ChatMemory, ChatMessage
+from app.models.briefing import BriefingSubscription
 
 __all__ = [
     "User", "Organization", "OrgMember",
     "Event", "RiskScore", "Alert",
-    "Watchlist", "ChatMessage", "ChatMemory",
+    "Watchlist", "ChatMessage", "ChatMemory", "BriefingSubscription",
 ]

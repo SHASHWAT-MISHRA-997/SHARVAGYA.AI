@@ -10,6 +10,7 @@ const international: Record<string, string[]> = {
     'Eventos', 'Busca e inspecciona cada registro verificado con su fuente original.', 'Buscar título, lugar o fuente…', 'Todas las fuentes', 'Todos los países', 'Todos los tipos', 'Mostrando {shown} de {total}',
     'Alertas', 'Alertas de riesgo generadas a partir de eventos verificados. Revisa, reconoce y resuelve.', 'Análisis', 'Tendencias de riesgo calculadas a partir de eventos verificados almacenados.',
     'Gestión', 'Tus preferencias y controles del espacio de trabajo.', 'Preferencias', 'Idioma', 'Cambia toda la aplicación y el asistente de IA. El texto de las fuentes oficiales se mantiene en su idioma original.', 'Actualizar pantallas automáticamente', 'Las páginas cargan los datos más recientes por sí solas.', 'Intervalo de actualización', '{n} segundos', 'Categorías de interés', 'Elige lo que más te importa.', 'Acciones del espacio de trabajo', 'Sincronizar fuentes oficiales ahora', 'Sincronizando…', 'Recalcular puntuaciones de riesgo', 'Eliminar todas las alertas', 'Eliminar todos los datos del espacio', 'Última sincronización', 'Acerca de SHARVAGYA.AI',
+    'Resumen de hoy', 'Últimas 24 horas · solo fuentes oficiales verificadas', 'No hay nuevos eventos oficiales verificados en las últimas 24 horas.', 'Enviarme este resumen por correo cada mañana', 'Se envía a diario a las 07:30 IST (02:00 UTC). Desactívalo cuando quieras.', 'Perfil del país', 'Abrir perfil del país', 'Eventos verificados · últimos 30 días', 'Desplazamiento (UNHCR)', 'Refugiados', 'Desplazados internos', 'Solicitantes de asilo', 'No hay eventos verificados en los últimos 7 días.', 'Mapa', 'Globo 3D',
   ],
   fr: [
     'Tableau de bord', 'Événements', 'Alertes', 'Analyses', 'Gestion', 'À propos', 'Se déconnecter', 'Créé par',
@@ -18,6 +19,7 @@ const international: Record<string, string[]> = {
     'Événements', 'Recherchez et examinez chaque enregistrement vérifié avec sa source d’origine.', 'Rechercher un titre, un lieu ou une source…', 'Toutes les sources', 'Tous les pays', 'Tous les types', '{shown} sur {total} affichés',
     'Alertes', 'Alertes de risque issues d’événements vérifiés. Examinez, prenez en compte et résolvez.', 'Analyses', 'Tendances de risque calculées à partir des événements vérifiés enregistrés.',
     'Gestion', 'Vos préférences et les contrôles de l’espace de travail.', 'Préférences', 'Langue', 'Change toute l’application et l’assistant IA. Le texte des sources officielles reste dans sa langue d’origine.', 'Actualisation automatique', 'Les pages chargent elles-mêmes les données les plus récentes.', 'Intervalle d’actualisation', '{n} secondes', 'Centres d’intérêt', 'Choisissez ce qui compte le plus pour vous.', 'Actions de l’espace de travail', 'Synchroniser les sources officielles', 'Synchronisation…', 'Recalculer les scores de risque', 'Supprimer toutes les alertes', 'Supprimer toutes les données', 'Dernière synchronisation', 'À propos de SHARVAGYA.AI',
+    'Briefing du jour', 'Dernières 24 heures · sources officielles vérifiées uniquement', 'Aucun nouvel événement officiel vérifié au cours des dernières 24 heures.', 'M\'envoyer ce briefing par e-mail chaque matin', 'Envoyé chaque jour à 07:30 IST (02:00 UTC). Désactivable à tout moment.', 'Profil du pays', 'Ouvrir le profil du pays', 'Événements vérifiés · 30 derniers jours', 'Déplacements (UNHCR)', 'Réfugiés', 'Déplacés internes', 'Demandeurs d\'asile', 'Aucun événement vérifié au cours des 7 derniers jours.', 'Carte', 'Globe 3D',
   ],
   de: [
     'Dashboard', 'Ereignisse', 'Warnungen', 'Analysen', 'Verwaltung', 'Über', 'Abmelden', 'Erstellt von',
@@ -26,6 +28,7 @@ const international: Record<string, string[]> = {
     'Ereignisse', 'Jeden verifizierten Eintrag mit seiner Originalquelle suchen und prüfen.', 'Titel, Ort oder Quelle suchen…', 'Alle Quellen', 'Alle Länder', 'Alle Typen', '{shown} von {total} angezeigt',
     'Warnungen', 'Risikowarnungen aus verifizierten Ereignissen. Prüfen, bestätigen und lösen.', 'Analysen', 'Risikotrends aus gespeicherten verifizierten Ereignissen.',
     'Verwaltung', 'Ihre Einstellungen und Arbeitsbereich-Steuerung.', 'Einstellungen', 'Sprache', 'Ändert die gesamte App und den KI-Assistenten. Texte offizieller Quellen bleiben in der Originalsprache.', 'Bildschirme automatisch aktualisieren', 'Seiten laden die neuesten Daten selbst.', 'Aktualisierungsintervall', '{n} Sekunden', 'Interessenskategorien', 'Wählen Sie, was Ihnen am wichtigsten ist.', 'Arbeitsbereich-Aktionen', 'Offizielle Feeds jetzt synchronisieren', 'Synchronisiere…', 'Risikowerte neu berechnen', 'Alle Warnungen löschen', 'Alle Arbeitsbereichsdaten löschen', 'Letzte Synchronisierung', 'Über SHARVAGYA.AI',
+    'Heutiges Briefing', 'Letzte 24 Stunden · nur verifizierte offizielle Quellen', 'Keine neuen verifizierten offiziellen Ereignisse in den letzten 24 Stunden.', 'Dieses Briefing jeden Morgen per E-Mail senden', 'Täglich um 07:30 IST (02:00 UTC). Jederzeit abschaltbar.', 'Länderprofil', 'Länderprofil öffnen', 'Verifizierte Ereignisse · letzte 30 Tage', 'Vertreibung (UNHCR)', 'Flüchtlinge', 'Binnenvertriebene', 'Asylsuchende', 'Keine verifizierten Ereignisse in den letzten 7 Tagen.', 'Karte', '3D-Globus',
   ],
   pt: [
     'Painel', 'Eventos', 'Alertas', 'Análises', 'Gestão', 'Sobre', 'Sair', 'Criado por',
@@ -34,6 +37,7 @@ const international: Record<string, string[]> = {
     'Eventos', 'Pesquise e inspecione cada registro verificado com sua fonte original.', 'Pesquisar título, local ou fonte…', 'Todas as fontes', 'Todos os países', 'Todos os tipos', 'Mostrando {shown} de {total}',
     'Alertas', 'Alertas de risco gerados a partir de eventos verificados. Revise, reconheça e resolva.', 'Análises', 'Tendências de risco calculadas a partir de eventos verificados armazenados.',
     'Gestão', 'Suas preferências e controles do espaço de trabalho.', 'Preferências', 'Idioma', 'Muda todo o aplicativo e o assistente de IA. O texto das fontes oficiais permanece no idioma original.', 'Atualizar telas automaticamente', 'As páginas carregam os dados mais recentes sozinhas.', 'Intervalo de atualização', '{n} segundos', 'Categorias de interesse', 'Escolha o que mais importa para você.', 'Ações do espaço de trabalho', 'Sincronizar fontes oficiais agora', 'Sincronizando…', 'Recalcular pontuações de risco', 'Excluir todos os alertas', 'Excluir todos os dados', 'Última sincronização', 'Sobre o SHARVAGYA.AI',
+    'Resumo de hoje', 'Últimas 24 horas · apenas fontes oficiais verificadas', 'Nenhum novo evento oficial verificado nas últimas 24 horas.', 'Enviar este resumo por e-mail todas as manhãs', 'Enviado diariamente às 07:30 IST (02:00 UTC). Desative quando quiser.', 'Perfil do país', 'Abrir perfil do país', 'Eventos verificados · últimos 30 dias', 'Deslocamento (UNHCR)', 'Refugiados', 'Deslocados internos', 'Requerentes de asilo', 'Nenhum evento verificado nos últimos 7 dias.', 'Mapa', 'Globo 3D',
   ],
   it: [
     'Dashboard', 'Eventi', 'Avvisi', 'Analisi', 'Gestione', 'Informazioni', 'Esci', 'Creato da',
@@ -42,6 +46,7 @@ const international: Record<string, string[]> = {
     'Eventi', 'Cerca ed esamina ogni record verificato con la sua fonte originale.', 'Cerca titolo, luogo o fonte…', 'Tutte le fonti', 'Tutti i paesi', 'Tutti i tipi', 'Visualizzati {shown} di {total}',
     'Avvisi', 'Avvisi di rischio generati da eventi verificati. Esamina, conferma e risolvi.', 'Analisi', 'Tendenze di rischio calcolate dagli eventi verificati salvati.',
     'Gestione', 'Le tue preferenze e i controlli dello spazio di lavoro.', 'Preferenze', 'Lingua', 'Cambia l’intera app e l’assistente IA. Il testo delle fonti ufficiali resta nella lingua originale.', 'Aggiorna schermate automaticamente', 'Le pagine caricano da sole i dati più recenti.', 'Intervallo di aggiornamento', '{n} secondi', 'Categorie di interesse', 'Scegli ciò che ti interessa di più.', 'Azioni dello spazio di lavoro', 'Sincronizza ora le fonti ufficiali', 'Sincronizzazione…', 'Ricalcola i punteggi di rischio', 'Elimina tutti gli avvisi', 'Elimina tutti i dati', 'Ultima sincronizzazione', 'Informazioni su SHARVAGYA.AI',
+    'Briefing di oggi', 'Ultime 24 ore · solo fonti ufficiali verificate', 'Nessun nuovo evento ufficiale verificato nelle ultime 24 ore.', 'Inviami questo briefing via e-mail ogni mattina', 'Inviato ogni giorno alle 07:30 IST (02:00 UTC). Disattivabile in qualsiasi momento.', 'Profilo del paese', 'Apri profilo del paese', 'Eventi verificati · ultimi 30 giorni', 'Sfollamento (UNHCR)', 'Rifugiati', 'Sfollati interni', 'Richiedenti asilo', 'Nessun evento verificato negli ultimi 7 giorni.', 'Mappa', 'Globo 3D',
   ],
   ru: [
     'Панель', 'События', 'Оповещения', 'Аналитика', 'Управление', 'О программе', 'Выйти', 'Создатель',
@@ -50,6 +55,7 @@ const international: Record<string, string[]> = {
     'События', 'Ищите и изучайте каждую проверенную запись с её первоисточником.', 'Поиск по заголовку, месту или источнику…', 'Все источники', 'Все страны', 'Все типы', 'Показано {shown} из {total}',
     'Оповещения', 'Оповещения о рисках на основе проверенных событий. Изучайте, подтверждайте и закрывайте.', 'Аналитика', 'Тенденции рисков по сохранённым проверенным событиям.',
     'Управление', 'Ваши настройки и управление рабочим пространством.', 'Настройки', 'Язык', 'Меняет всё приложение и ИИ-помощника. Текст официальных источников остаётся на языке оригинала.', 'Автообновление экранов', 'Страницы сами загружают свежие данные.', 'Интервал обновления', '{n} секунд', 'Категории интересов', 'Выберите, что для вас важнее всего.', 'Действия рабочего пространства', 'Синхронизировать официальные ленты', 'Синхронизация…', 'Пересчитать оценки риска', 'Удалить все оповещения', 'Удалить все данные', 'Последняя синхронизация', 'О SHARVAGYA.AI',
+    'Сводка за сегодня', 'Последние 24 часа · только проверенные официальные источники', 'За последние 24 часа новых проверенных официальных событий нет.', 'Присылать эту сводку на почту каждое утро', 'Отправляется ежедневно в 07:30 IST (02:00 UTC). Можно отключить в любой момент.', 'Профиль страны', 'Открыть профиль страны', 'Проверенные события · последние 30 дней', 'Перемещение (UNHCR)', 'Беженцы', 'Внутренне перемещённые', 'Ищущие убежища', 'За последние 7 дней проверенных событий нет.', 'Карта', '3D-глобус',
   ],
   ar: [
     'لوحة التحكم', 'الأحداث', 'التنبيهات', 'التحليلات', 'الإدارة', 'حول', 'تسجيل الخروج', 'من إعداد',
@@ -58,6 +64,7 @@ const international: Record<string, string[]> = {
     'الأحداث', 'ابحث وافحص كل سجل مُتحقَّق منه مع مصدره الأصلي.', 'ابحث بالعنوان أو المكان أو المصدر…', 'كل المصادر', 'كل الدول', 'كل الأنواع', 'عرض {shown} من {total}',
     'التنبيهات', 'تنبيهات مخاطر ناتجة عن أحداث مُتحقَّق منها. راجِع واعترف وعالِج.', 'التحليلات', 'اتجاهات المخاطر المحسوبة من الأحداث المُتحقَّق منها المخزنة.',
     'الإدارة', 'تفضيلاتك وأدوات التحكم في مساحة العمل.', 'التفضيلات', 'اللغة', 'يتغير التطبيق بالكامل ومساعد الذكاء الاصطناعي. يبقى نص المصادر الرسمية بلغته الأصلية.', 'تحديث الشاشات تلقائيًا', 'تحمّل الصفحات أحدث البيانات بنفسها.', 'فاصل التحديث', '{n} ثانية', 'فئات الاهتمام', 'اختر ما يهمك أكثر.', 'إجراءات مساحة العمل', 'مزامنة المصادر الرسمية الآن', 'جارٍ المزامنة…', 'إعادة حساب درجات المخاطر', 'حذف كل التنبيهات', 'حذف كل بيانات مساحة العمل', 'آخر مزامنة', 'حول SHARVAGYA.AI',
+    'موجز اليوم', 'آخر 24 ساعة · مصادر رسمية موثقة فقط', 'لا توجد أحداث رسمية موثقة جديدة خلال آخر 24 ساعة.', 'أرسل لي هذا الموجز بالبريد كل صباح', 'يُرسل يوميًا الساعة 07:30 IST (02:00 UTC). يمكنك إيقافه في أي وقت.', 'ملف الدولة', 'فتح ملف الدولة', 'أحداث موثقة · آخر 30 يومًا', 'النزوح (UNHCR)', 'اللاجئون', 'النازحون داخليًا', 'طالبو اللجوء', 'لا توجد أحداث موثقة خلال آخر 7 أيام.', 'الخريطة', 'كرة أرضية ثلاثية الأبعاد',
   ],
   tr: [
     'Pano', 'Olaylar', 'Uyarılar', 'Analiz', 'Yönetim', 'Hakkında', 'Çıkış yap', 'Geliştiren',
@@ -66,6 +73,7 @@ const international: Record<string, string[]> = {
     'Olaylar', 'Doğrulanmış her kaydı orijinal kaynağıyla arayın ve inceleyin.', 'Başlık, yer veya kaynak ara…', 'Tüm kaynaklar', 'Tüm ülkeler', 'Tüm türler', '{total} kayıttan {shown} gösteriliyor',
     'Uyarılar', 'Doğrulanmış olaylardan oluşan risk uyarıları. İnceleyin, onaylayın ve çözün.', 'Analiz', 'Kayıtlı doğrulanmış olaylardan hesaplanan risk eğilimleri.',
     'Yönetim', 'Tercihleriniz ve çalışma alanı denetimleri.', 'Tercihler', 'Dil', 'Tüm uygulama ve yapay zekâ asistanı değişir. Resmî kaynak metni orijinal dilinde kalır.', 'Ekranları otomatik yenile', 'Sayfalar en yeni verileri kendisi yükler.', 'Yenileme aralığı', '{n} saniye', 'İlgi kategorileri', 'Sizin için en önemli olanı seçin.', 'Çalışma alanı işlemleri', 'Resmî akışları şimdi eşitle', 'Eşitleniyor…', 'Risk puanlarını yeniden hesapla', 'Tüm uyarıları sil', 'Tüm çalışma alanı verilerini sil', 'Son eşitleme', 'SHARVAGYA.AI hakkında',
+    'Bugünün özeti', 'Son 24 saat · yalnızca doğrulanmış resmi kaynaklar', 'Son 24 saatte yeni doğrulanmış resmi olay yok.', 'Bu özeti her sabah bana e-postayla gönder', 'Her gün 07:30 IST (02:00 UTC) gönderilir. İstediğiniz zaman kapatın.', 'Ülke profili', 'Ülke profilini aç', 'Doğrulanmış olaylar · son 30 gün', 'Yerinden edilme (UNHCR)', 'Mülteciler', 'Ülke içinde yerinden edilenler', 'Sığınmacılar', 'Son 7 günde doğrulanmış olay yok.', 'Harita', '3D küre',
   ],
   id: [
     'Dasbor', 'Peristiwa', 'Peringatan', 'Analitik', 'Kelola', 'Tentang', 'Keluar', 'Dibuat oleh',
@@ -74,6 +82,7 @@ const international: Record<string, string[]> = {
     'Peristiwa', 'Cari dan periksa setiap catatan terverifikasi beserta sumber aslinya.', 'Cari judul, tempat, atau sumber…', 'Semua sumber', 'Semua negara', 'Semua jenis', 'Menampilkan {shown} dari {total}',
     'Peringatan', 'Peringatan risiko dari peristiwa terverifikasi. Tinjau, akui, dan selesaikan.', 'Analitik', 'Tren risiko yang dihitung dari peristiwa terverifikasi yang tersimpan.',
     'Kelola', 'Preferensi dan kontrol ruang kerja Anda.', 'Preferensi', 'Bahasa', 'Mengubah seluruh aplikasi dan asisten AI. Teks sumber resmi tetap dalam bahasa aslinya.', 'Muat ulang layar otomatis', 'Halaman memuat data terbaru dengan sendirinya.', 'Interval muat ulang', '{n} detik', 'Kategori minat', 'Pilih yang paling penting bagi Anda.', 'Tindakan ruang kerja', 'Sinkronkan sumber resmi sekarang', 'Menyinkronkan…', 'Hitung ulang skor risiko', 'Hapus semua peringatan', 'Hapus semua data ruang kerja', 'Sinkronisasi terakhir', 'Tentang SHARVAGYA.AI',
+    'Ringkasan hari ini', '24 jam terakhir · hanya sumber resmi terverifikasi', 'Tidak ada peristiwa resmi terverifikasi baru dalam 24 jam terakhir.', 'Kirim ringkasan ini ke email saya setiap pagi', 'Dikirim setiap hari pukul 07:30 IST (02:00 UTC). Matikan kapan saja.', 'Profil negara', 'Buka profil negara', 'Peristiwa terverifikasi · 30 hari terakhir', 'Pengungsian (UNHCR)', 'Pengungsi', 'Pengungsi internal', 'Pencari suaka', 'Tidak ada peristiwa terverifikasi dalam 7 hari terakhir.', 'Peta', 'Globe 3D',
   ],
   zh: [
     '仪表板', '事件', '警报', '分析', '管理', '关于', '退出登录', '开发者',
@@ -82,6 +91,7 @@ const international: Record<string, string[]> = {
     '事件', '搜索并查看每条已核实记录及其原始来源。', '搜索标题、地点或来源…', '所有来源', '所有国家', '所有类型', '显示 {total} 条中的 {shown} 条',
     '警报', '根据已核实事件生成的风险警报。请审阅、确认并处理。', '分析', '根据已存储的已核实事件计算的风险趋势。',
     '管理', '您的偏好设置和工作区控制。', '偏好设置', '语言', '整个应用和 AI 助手都会切换。官方来源文本保持原始语言。', '自动刷新页面', '页面会自动加载最新数据。', '刷新间隔', '{n} 秒', '兴趣类别', '选择您最关心的内容。', '工作区操作', '立即同步官方信息源', '同步中…', '重新计算风险评分', '删除所有警报', '删除所有工作区数据', '上次同步', '关于 SHARVAGYA.AI',
+    '今日简报', '过去 24 小时 · 仅限经核实的官方来源', '过去 24 小时内没有新的经核实官方事件。', '每天早上通过邮件发送此简报', '每天 07:30 IST（02:00 UTC）发送，可随时关闭。', '国家概况', '打开国家概况', '经核实的事件 · 过去 30 天', '流离失所（UNHCR）', '难民', '境内流离失所者', '寻求庇护者', '过去 7 天内没有经核实的事件。', '地图', '3D 地球',
   ],
   ja: [
     'ダッシュボード', 'イベント', 'アラート', '分析', '管理', '概要', 'サインアウト', '作成者',
@@ -90,6 +100,7 @@ const international: Record<string, string[]> = {
     'イベント', '検証済みの各記録を元のソースとともに検索・確認できます。', 'タイトル、場所、ソースを検索…', 'すべてのソース', 'すべての国', 'すべての種類', '{total} 件中 {shown} 件を表示',
     'アラート', '検証済みイベントから生成されたリスクアラート。確認、承認、解決してください。', '分析', '保存された検証済みイベントから算出したリスク傾向。',
     '管理', 'ユーザー設定とワークスペースの管理。', '設定', '言語', 'アプリ全体と AI アシスタントが切り替わります。公式ソースの本文は元の言語のままです。', '画面を自動更新', 'ページが最新データを自動で読み込みます。', '更新間隔', '{n} 秒', '関心カテゴリ', '最も重要なものを選んでください。', 'ワークスペース操作', '公式フィードを今すぐ同期', '同期中…', 'リスクスコアを再計算', 'すべてのアラートを削除', 'すべてのワークスペースデータを削除', '最終同期', 'SHARVAGYA.AI について',
+    '今日のブリーフィング', '過去24時間・検証済みの公式情報源のみ', '過去24時間に新しい検証済みの公式イベントはありません。', 'このブリーフィングを毎朝メールで受け取る', '毎日 07:30 IST（02:00 UTC）に送信。いつでも停止できます。', '国のプロフィール', '国のプロフィールを開く', '検証済みイベント・過去30日', '避難民（UNHCR）', '難民', '国内避難民', '庇護申請者', '過去7日間に検証済みのイベントはありません。', '地図', '3D地球儀',
   ],
   ko: [
     '대시보드', '이벤트', '경보', '분석', '관리', '소개', '로그아웃', '제작자',
@@ -98,6 +109,7 @@ const international: Record<string, string[]> = {
     '이벤트', '검증된 모든 기록을 원본 출처와 함께 검색하고 확인하세요.', '제목, 장소 또는 출처 검색…', '모든 출처', '모든 국가', '모든 유형', '{total}개 중 {shown}개 표시',
     '경보', '검증된 이벤트에서 생성된 위험 경보입니다. 검토, 확인 및 해결하세요.', '분석', '저장된 검증 이벤트로 계산한 위험 추세.',
     '관리', '내 설정 및 워크스페이스 제어.', '설정', '언어', '앱 전체와 AI 도우미가 바뀝니다. 공식 출처의 원문은 원래 언어로 유지됩니다.', '화면 자동 새로고침', '페이지가 최신 데이터를 스스로 불러옵니다.', '새로고침 간격', '{n}초', '관심 분야', '가장 중요한 것을 선택하세요.', '워크스페이스 작업', '지금 공식 피드 동기화', '동기화 중…', '위험 점수 다시 계산', '모든 경보 삭제', '모든 워크스페이스 데이터 삭제', '마지막 동기화', 'SHARVAGYA.AI 소개',
+    '오늘의 브리핑', '지난 24시간 · 검증된 공식 출처만', '지난 24시간 동안 새로운 검증된 공식 사건이 없습니다.', '매일 아침 이 브리핑을 이메일로 받기', '매일 07:30 IST(02:00 UTC)에 발송됩니다. 언제든지 끌 수 있습니다.', '국가 프로필', '국가 프로필 열기', '검증된 사건 · 최근 30일', '강제 이주(UNHCR)', '난민', '국내 실향민', '망명 신청자', '최근 7일 동안 검증된 사건이 없습니다.', '지도', '3D 지구본',
   ],
 };
 

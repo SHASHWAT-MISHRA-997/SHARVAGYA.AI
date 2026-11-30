@@ -18,19 +18,25 @@ last 48 hours. Every signal lists the events it is built from.
 from __future__ import annotations
 
 import math
+import re
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import BaseModel
+from pydantic import Field as PydField
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.deps import get_current_org
 from app.core.source_trust import classify_source
 from app.db.database import get_db
 from app.models.event import Event
+from app.models.briefing import BriefingSubscription
+from app.services import briefing as briefing_service
+from app.services import unhcr
 
 router = APIRouter(prefix="/intel", tags=["Intelligence"])
 
@@ -107,10 +113,8 @@ async def country_intelligence(org_context: tuple = Depends(get_current_org), db
     return await compute_country_intel(db, org.id)
 
 
-async def compute_country_intel(db: AsyncSession, organization_id) -> IntelResponse:
-    """Shared by the API and the AI assistant (single source of truth)."""
-    now = datetime.now(timezone.utc)
-
+async def verified_events(db: AsyncSession, organization_id) -> list[Event]:
+    """All non-duplicate events of the workspace that come from official sources."""
     result = await db.execute(
         select(Event).where(
             Event.organization_id == organization_id,
@@ -118,29 +122,45 @@ async def compute_country_intel(db: AsyncSession, organization_id) -> IntelRespo
             Event.country.is_not(None),
         )
     )
-    events = [
+    return [
         event
         for event in result.scalars().all()
         if classify_source(event.source, event.source_url, event.raw_data)["source_status"] == "official"
     ]
 
+
+def event_time(event: Event) -> Optional[datetime]:
+    when = event.event_date or event.ingested_at
+    if when is not None and when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return when
+
+
+def event_countries(event: Event) -> list[str]:
+    """Country names an event counts towards (one event can affect several)."""
+    names = []
+    # GDACS lists every affected country in one field ("Togo, Benin,
+    # Burkina Faso"); the event counts towards each of them.
+    for country in (part.strip() for part in (event.country or "").split(",")):
+        # USGS names areas like "Japan region"; count them under the country.
+        if country.lower().endswith(" region"):
+            country = country[: -len(" region")].strip()
+        if country and country.lower() not in {"unknown", "not available"}:
+            names.append(country)
+    return names
+
+
+async def compute_country_intel(db: AsyncSession, organization_id) -> IntelResponse:
+    """Shared by the API and the AI assistant (single source of truth)."""
+    now = datetime.now(timezone.utc)
+    events = await verified_events(db, organization_id)
+
     by_country: dict[str, list[tuple[Event, datetime]]] = defaultdict(list)
     for event in events:
-        when = event.event_date or event.ingested_at
-        if when is None:
+        when = event_time(event)
+        if when is None or now - when > WINDOW or when > now + timedelta(hours=1):
             continue
-        if when.tzinfo is None:
-            when = when.replace(tzinfo=timezone.utc)
-        if now - when > WINDOW or when > now + timedelta(hours=1):
-            continue
-        # GDACS lists every affected country in one field ("Togo, Benin,
-        # Burkina Faso"); the event counts towards each of them.
-        for country in (part.strip() for part in (event.country or "").split(",")):
-            # USGS names areas like "Japan region"; count them under the country.
-            if country.lower().endswith(" region"):
-                country = country[: -len(" region")].strip()
-            if not country or country.lower() in {"unknown", "not available"}:
-                continue
+        for country in event_countries(event):
             by_country[country].append((event, when))
 
     countries: list[CountryRisk] = []
@@ -204,3 +224,192 @@ async def compute_country_intel(db: AsyncSession, organization_id) -> IntelRespo
         countries=countries[:50],
         convergence=convergence[:20],
     )
+
+
+# ── Country profile ─────────────────────────────────────────────────────────
+PROFILE_WINDOW = timedelta(days=30)
+
+
+class TimelineEvent(CountryEvent):
+    location: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+
+
+class DailyCount(BaseModel):
+    date: str
+    count: int
+    max_severity: int
+
+
+class Displacement(BaseModel):
+    year: int
+    refugees: int
+    asylum_seekers: int
+    idps: int
+    returned_refugees: int
+    stateless: int
+    source: str
+    source_url: str
+    api_url: str
+
+
+class CountryProfile(BaseModel):
+    country: str
+    generated_at: datetime
+    risk: Optional[CountryRisk]
+    rank: Optional[int]
+    ranked_countries: int
+    days: list[DailyCount]
+    types: dict[str, int]
+    timeline: list[TimelineEvent]
+    displacement: Optional[Displacement]
+    method: str
+
+
+@router.get("/countries/{country}", response_model=CountryProfile)
+async def country_profile(
+    country: str = Path(..., min_length=2, max_length=100),
+    org_context: tuple = Depends(get_current_org),
+    db: AsyncSession = Depends(get_db),
+):
+    """One country: risk index, 30-day verified timeline and UNHCR displacement."""
+    _, org, _ = org_context
+    wanted = " ".join(country.split()).lower()
+    if not re.fullmatch(r"[\w .,'()&-]+", wanted, flags=re.UNICODE):
+        raise HTTPException(status_code=400, detail="Invalid country name.")
+
+    now = datetime.now(timezone.utc)
+    intel = await compute_country_intel(db, org.id)
+    risk = next((c for c in intel.countries if c.country.lower() == wanted), None)
+    rank = next((i + 1 for i, c in enumerate(intel.countries) if c.country.lower() == wanted), None)
+
+    rows: list[tuple[Event, datetime]] = []
+    display_name = risk.country if risk else None
+    for event in await verified_events(db, org.id):
+        when = event_time(event)
+        if when is None or now - when > PROFILE_WINDOW or when > now + timedelta(hours=1):
+            continue
+        for name in event_countries(event):
+            if name.lower() == wanted:
+                rows.append((event, when))
+                display_name = display_name or name
+                break
+
+    if display_name is None and not rows:
+        display_name = " ".join(country.split())
+
+    day_counts: dict[str, list[int]] = defaultdict(list)
+    types: dict[str, int] = defaultdict(int)
+    for event, when in rows:
+        day_counts[when.date().isoformat()].append(int(event.severity or 0))
+        types[_event_type(event)] += 1
+    days = []
+    for offset in range(29, -1, -1):
+        day = (now - timedelta(days=offset)).date().isoformat()
+        severities = day_counts.get(day, [])
+        days.append(DailyCount(date=day, count=len(severities), max_severity=max(severities or [0])))
+
+    timeline = [
+        TimelineEvent(
+            **_as_card(event).model_dump(),
+            location=", ".join(part for part in [event.city, event.region] if part) or None,
+            latitude=event.latitude,
+            longitude=event.longitude,
+        )
+        for event, _ in sorted(rows, key=lambda r: r[1], reverse=True)[:100]
+    ]
+
+    displacement = await unhcr.displacement_for(display_name)
+    return CountryProfile(
+        country=display_name,
+        generated_at=now,
+        risk=risk,
+        rank=rank,
+        ranked_countries=len(intel.countries),
+        days=days,
+        types=dict(sorted(types.items(), key=lambda kv: kv[1], reverse=True)),
+        timeline=timeline,
+        displacement=Displacement(**displacement) if displacement else None,
+        method=intel.method,
+    )
+
+
+# ── Daily briefing ──────────────────────────────────────────────────────────
+class BriefingSource(BaseModel):
+    title: str
+    url: str
+    event_id: str
+
+
+class BriefingPoint(BaseModel):
+    text: str
+    sources: list[BriefingSource]
+
+
+class BriefingCountry(BaseModel):
+    country: str
+    index: int
+    band: str
+    trend: str
+
+
+class BriefingResponse(BaseModel):
+    generated_at: datetime
+    window_hours: int
+    language: str
+    provider: str
+    event_count: int
+    countries: list[BriefingCountry]
+    points: list[BriefingPoint]
+
+
+class BriefingSubscriptionState(BaseModel):
+    enabled: bool
+    language: str = "en"
+    email_available: bool = True
+
+
+class BriefingSubscriptionUpdate(BaseModel):
+    enabled: bool
+    language: str = PydField("en", pattern=r"^[a-z]{2}$")
+
+
+@router.get("/briefing", response_model=BriefingResponse)
+async def daily_briefing(
+    language: str = Query("en", pattern=r"^[a-z]{2}$"),
+    org_context: tuple = Depends(get_current_org),
+    db: AsyncSession = Depends(get_db),
+):
+    """Last 24 hours in a few cited points, from verified official events only."""
+    _, org, _ = org_context
+    return await briefing_service.build_briefing(db, org.id, language)
+
+
+@router.get("/briefing/subscription", response_model=BriefingSubscriptionState)
+async def get_briefing_subscription(org_context: tuple = Depends(get_current_org), db: AsyncSession = Depends(get_db)):
+    user, _, _ = org_context
+    row = await db.get(BriefingSubscription, user.id)
+    return BriefingSubscriptionState(
+        enabled=bool(row and row.enabled),
+        language=(row.language if row else "en"),
+        email_available=bool(settings.SMTP_HOST and settings.SMTP_FROM),
+    )
+
+
+@router.put("/briefing/subscription", response_model=BriefingSubscriptionState)
+async def set_briefing_subscription(
+    body: BriefingSubscriptionUpdate,
+    org_context: tuple = Depends(get_current_org),
+    db: AsyncSession = Depends(get_db),
+):
+    user, _, _ = org_context
+    row = await db.get(BriefingSubscription, user.id)
+    if row is None:
+        row = BriefingSubscription(user_id=user.id)
+        db.add(row)
+    row.enabled = body.enabled
+    row.language = body.language
+    await db.commit()
+    return BriefingSubscriptionState(enabled=row.enabled, language=row.language,
+                                     email_available=bool(settings.SMTP_HOST and settings.SMTP_FROM))
