@@ -13,16 +13,22 @@ function ResetPasswordForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [token, setToken] = useState('');
+  const [checked, setChecked] = useState(false);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    const value = searchParams.get('token') || '';
-    setToken(value);
-    // Remove the single-use token from the address bar and browser history.
-    if (value) window.history.replaceState(null, '', '/reset-password');
+    const value = searchParams.get('token');
+    // Keep the token once read: removing it from the address bar below makes
+    // searchParams empty again, and that must not wipe the token we hold.
+    if (value) {
+      setToken(value);
+      // Remove the single-use token from the address bar and browser history.
+      window.history.replaceState(null, '', '/reset-password');
+    }
+    setChecked(true);
   }, [searchParams]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -47,6 +53,10 @@ function ResetPasswordForm() {
       setLoading(false);
     }
   };
+
+  if (!checked) {
+    return <div className="skeleton" style={{ height: 240 }} />;
+  }
 
   if (!token) {
     return (
