@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { FormEvent, KeyboardEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Brain, ExternalLink, MessageCircle, Send, ShieldAlert, ShieldCheck, Sparkles, Trash2, X } from 'lucide-react';
 import { assistantAPI } from '@/lib/api';
@@ -116,6 +116,16 @@ export default function AssistantWidget() {
     if (node) node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' });
   }, [messages, isOpen, showMemory]);
 
+  // Grow the message box with its text (one line up to ~5 lines), then scroll.
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const max = 132;
+    el.style.height = `${Math.min(el.scrollHeight, max)}px`;
+    el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden';
+  }, [input, isOpen]);
+
   const loadMemories = useCallback(async () => {
     try {
       const res = await assistantAPI.memory();
@@ -206,12 +216,9 @@ export default function AssistantWidget() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.98 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="assistant-panel"
             style={{
               position: 'fixed',
-              right: 20,
-              bottom: 88,
-              width: 'min(440px, calc(100vw - 32px))',
-              height: 'min(620px, calc(100dvh - 120px))',
               background: 'var(--bg-glass)',
               backdropFilter: 'blur(22px) saturate(140%)',
               WebkitBackdropFilter: 'blur(22px) saturate(140%)',
@@ -334,20 +341,19 @@ export default function AssistantWidget() {
               })}
             </div>
 
-            <form onSubmit={handleSubmit} style={{ borderTop: '1px solid var(--border-primary)', padding: 10, display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+            <form onSubmit={handleSubmit} className="assistant-composer">
               <textarea
                 ref={inputRef}
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Ask anything, or paste a link to verify…"
-                className="input"
+                placeholder="Ask, or paste a link to check…"
+                className="input assistant-input"
                 rows={1}
-                style={{ flex: 1, resize: 'none', maxHeight: 120, minHeight: 42, lineHeight: 1.4 }}
                 maxLength={4000}
                 aria-label="Message the assistant"
               />
-              <button type="submit" className="btn btn-primary" disabled={!input.trim() || isSending} aria-label="Send message" style={{ width: 42, height: 42, padding: 0 }}>
+              <button type="submit" className="btn btn-primary assistant-send" disabled={!input.trim() || isSending} aria-label="Send message">
                 {isSending ? <span className="spinner" aria-hidden="true" /> : <Send size={16} />}
               </button>
             </form>

@@ -309,6 +309,73 @@ h1, h2, h3, .page-title, .metric-value, .brand-wordmark {
 
 select.input { cursor: pointer; }
 
+/* ── AI assistant panel and message box ── */
+.assistant-panel {
+  right: 20px;
+  bottom: 88px;
+  width: min(440px, calc(100vw - 32px));
+  height: min(620px, calc(100dvh - 120px));
+}
+
+.assistant-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 10px;
+  border-top: 1px solid var(--border-primary);
+}
+
+.assistant-input {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  height: 44px;
+  min-height: 44px;
+  max-height: 132px;
+  padding: 11px 14px;
+  font-size: 14px;
+  line-height: 20px;
+  overflow-y: hidden;
+  white-space: pre-wrap;
+}
+
+.assistant-input::placeholder {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.assistant-send {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+
+@media (max-width: 640px) {
+  .assistant-panel {
+    left: 10px;
+    right: 10px;
+    width: auto;
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    height: calc(100dvh - 104px - env(safe-area-inset-bottom, 0px));
+  }
+
+  /* 16px stops iOS Safari from zooming the page when the box is focused. */
+  .assistant-input {
+    font-size: 16px;
+    line-height: 22px;
+    height: 46px;
+    min-height: 46px;
+    padding: 11px 14px;
+  }
+
+  .assistant-send {
+    width: 46px;
+    height: 46px;
+  }
+}
+
 /* ── Badge ── */
 .badge {
   display: inline-flex;

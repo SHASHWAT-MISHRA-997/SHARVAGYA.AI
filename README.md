@@ -15,7 +15,11 @@ Its core rule: **trust is decided by the real website domain, never by a name.**
 | ![Alerts](docs/figures/06-alerts.png) | ![Analytics](docs/figures/07-analytics.png) |
 | **Alerts** | **Analytics** |
 | ![Manage](docs/figures/08-manage.png) | ![Reset password](docs/figures/03-forgot-password.png) |
-| **Manage and live sync** | **Password reset** |
+| **Manage, languages and live sync** | **Password reset** |
+| ![AI assistant](docs/figures/10-assistant.png) | ![About](docs/figures/09-about.png) |
+| **AI assistant** checking a look-alike link | **About** |
+
+Live at **https://sharvagyaai.cloud**.
 
 ## What it does
 
