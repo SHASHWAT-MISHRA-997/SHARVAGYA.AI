@@ -54,6 +54,10 @@ async def create_alert(
     await db.commit()
     await db.refresh(alert)
 
+    from app.services import telegram
+
+    telegram.queue_alert(alert.id)
+
     logger.info(
         "alert_created",
         alert_id=str(alert.id),

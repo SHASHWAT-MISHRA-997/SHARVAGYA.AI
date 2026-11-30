@@ -125,6 +125,13 @@ export const intelAPI = {
     api.put('/intel/briefing/subscription', { enabled, language }),
 };
 
+export const telegramAPI = {
+  state: () => api.get('/telegram/link'),
+  start: () => api.post('/telegram/link'),
+  update: (enabled: boolean, min_priority: string) => api.put('/telegram/link', { enabled, min_priority }),
+  disconnect: () => api.delete('/telegram/link'),
+};
+
 export const assistantAPI = {
   // Local AI models can take a while on CPU; allow up to 2 minutes per reply.
   chat: (data: { message: string; client_now_iso?: string; client_tz_offset_minutes?: number; language?: string }) =>

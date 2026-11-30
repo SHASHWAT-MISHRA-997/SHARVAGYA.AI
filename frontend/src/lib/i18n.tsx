@@ -148,6 +148,16 @@ const en = {
   'country.fires': 'Fire detections (NASA FIRMS)',
   'country.firesHint': 'Satellite heat detections in the last 24 hours, usually vegetation fires.',
   'country.firesHigh': 'High confidence',
+  'tg.title': 'Telegram alerts',
+  'tg.hint': 'Get new alerts on verified events in Telegram. Only your chat ID is stored.',
+  'tg.connect': 'Connect Telegram',
+  'tg.waiting': 'Press Start in Telegram, then come back here.',
+  'tg.connected': 'Connected',
+  'tg.disconnect': 'Disconnect',
+  'tg.minPriority': 'Send alerts from',
+  'tg.critical': 'Critical only',
+  'tg.high': 'High and above',
+  'tg.medium': 'Medium and above',
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -250,6 +260,16 @@ const hi: Record<TranslationKey, string> = {
   'country.fires': 'आग का पता (NASA FIRMS)',
   'country.firesHint': 'पिछले 24 घंटों में उपग्रह से मिली गर्मी, आमतौर पर वनस्पति की आग।',
   'country.firesHigh': 'उच्च विश्वसनीयता',
+  'tg.title': 'टेलीग्राम अलर्ट',
+  'tg.hint': 'सत्यापित घटनाओं के नए अलर्ट टेलीग्राम पर पाएँ। केवल आपकी चैट ID सहेजी जाती है।',
+  'tg.connect': 'टेलीग्राम जोड़ें',
+  'tg.waiting': 'टेलीग्राम में Start दबाएँ, फिर यहाँ लौटें।',
+  'tg.connected': 'जुड़ा हुआ',
+  'tg.disconnect': 'हटाएँ',
+  'tg.minPriority': 'अलर्ट भेजें',
+  'tg.critical': 'केवल गंभीर',
+  'tg.high': 'उच्च और ऊपर',
+  'tg.medium': 'मध्यम और ऊपर',
 };
 
 export const TRANSLATION_KEYS = Object.keys(en) as TranslationKey[];

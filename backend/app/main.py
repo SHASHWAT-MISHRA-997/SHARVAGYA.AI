@@ -73,6 +73,16 @@ async def lifespan(app: FastAPI):
 
     warmup = asyncio.create_task(_warm_local_model())
 
+    # Only the public production server receives Telegram updates; local
+    # copies share the bot token and must never move the webhook.
+    if settings.APP_ENV == "production":
+        try:
+            from app.services import telegram as telegram_service
+
+            await telegram_service.register_webhook()
+        except Exception as exc:
+            logger.warning("telegram_webhook_failed", error=type(exc).__name__)
+
     yield
 
     warmup.cancel()
@@ -144,6 +154,7 @@ from app.api.developer import router as developer_router
 from app.api.watchlists import router as watchlists_router
 from app.api.chat import router as chat_router
 from app.api.intel import router as intel_router
+from app.api.telegram import router as telegram_router
 
 app.include_router(auth_router, prefix=settings.API_V1_PREFIX)
 app.include_router(events_router, prefix=settings.API_V1_PREFIX)
@@ -155,6 +166,7 @@ app.include_router(developer_router, prefix=settings.API_V1_PREFIX)
 app.include_router(watchlists_router, prefix=settings.API_V1_PREFIX)
 app.include_router(chat_router, prefix=settings.API_V1_PREFIX)
 app.include_router(intel_router, prefix=settings.API_V1_PREFIX)
+app.include_router(telegram_router, prefix=settings.API_V1_PREFIX)
 
 
 # ── Health Check ──

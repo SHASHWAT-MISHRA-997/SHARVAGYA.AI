@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Calculator, Languages, Mail, RefreshCw, ShieldAlert, SlidersHorizontal, Tags, Timer, Trash2 } from 'lucide-react';
-import { alertsAPI, eventsAPI, intelAPI, organizationsAPI, riskAPI } from '@/lib/api';
+import { Calculator, Languages, Mail, RefreshCw, Send, ShieldAlert, SlidersHorizontal, Tags, Timer, Trash2 } from 'lucide-react';
+import { alertsAPI, eventsAPI, intelAPI, organizationsAPI, riskAPI, telegramAPI } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import LanguagePicker from '@/components/LanguagePicker';
 import { getLiveUiPreferences, saveLiveUiPreferences, type LiveUiPreferences } from '@/lib/live-ui-preferences';
@@ -25,6 +25,7 @@ const INTERESTS: { key: string; en: string; hi: string }[] = [
 const INTERVALS = [10, 15, 30, 60];
 
 type Feedback = { kind: 'success' | 'error'; text: string } | null;
+type TelegramState = { available: boolean; linked: boolean; enabled: boolean; min_priority: string; bot_username?: string | null };
 
 function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (value: boolean) => void; label: string }) {
   return (
@@ -71,6 +72,72 @@ export default function ManagePage() {
   const [lastSync, setLastSync] = useState<string | null>(null);
 
   const [briefingEmail, setBriefingEmail] = useState<{ enabled: boolean; email_available: boolean } | null>(null);
+  const [telegram, setTelegram] = useState<TelegramState | null>(null);
+  const [telegramWaiting, setTelegramWaiting] = useState(false);
+
+  const loadTelegram = () =>
+    telegramAPI
+      .state()
+      .then((res) => {
+        setTelegram(res.data);
+        if (res.data?.linked) setTelegramWaiting(false);
+      })
+      .catch(() => setTelegram(null));
+
+  useEffect(() => {
+    void loadTelegram();
+  }, []);
+
+  // While the user is in Telegram, check every few seconds until linked (max 10 min).
+  useEffect(() => {
+    if (!telegramWaiting) return;
+    const started = Date.now();
+    const timer = window.setInterval(() => {
+      if (Date.now() - started > 600000) {
+        setTelegramWaiting(false);
+        return;
+      }
+      void loadTelegram();
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [telegramWaiting]);
+
+  const connectTelegram = async () => {
+    // Open the tab synchronously (popup blockers), then cut its link back to this page.
+    const popup = window.open('about:blank', '_blank');
+    if (popup) popup.opener = null;
+    try {
+      const res = await telegramAPI.start();
+      const url = String(res.data?.url || '');
+      if (!url.startsWith('https://t.me/')) throw new Error('bad link');
+      if (popup) popup.location.href = url;
+      else window.location.href = url;
+      setTelegramWaiting(true);
+    } catch (err: any) {
+      popup?.close();
+      const detail = err?.response?.data?.detail;
+      setFeedback({ kind: 'error', text: typeof detail === 'string' ? detail : 'Could not start the Telegram connection. Please try again.' });
+    }
+  };
+
+  const saveTelegram = async (enabled: boolean, minPriority: string) => {
+    const previous = telegram;
+    setTelegram((current) => (current ? { ...current, enabled, min_priority: minPriority } : current));
+    try {
+      setTelegram((await telegramAPI.update(enabled, minPriority)).data);
+    } catch {
+      setTelegram(previous);
+      setFeedback({ kind: 'error', text: 'Could not save the Telegram setting. Please try again.' });
+    }
+  };
+
+  const disconnectTelegram = async () => {
+    try {
+      setTelegram((await telegramAPI.disconnect()).data);
+    } catch {
+      setFeedback({ kind: 'error', text: 'Could not disconnect Telegram. Please try again.' });
+    }
+  };
 
   useEffect(() => {
     setPreferences(getLiveUiPreferences());
@@ -176,6 +243,44 @@ export default function ManagePage() {
                     <div style={hint}>{t('brief.emailHint')}</div>
                   </div>
                   <Toggle checked={briefingEmail.enabled} onChange={(value) => void toggleBriefingEmail(value)} label={t('brief.email')} />
+                </div>
+              )}
+
+              {telegram && telegram.available && (
+                <div style={{ ...row, flexWrap: 'wrap' }} id="telegram-alerts">
+                  <div style={{ flex: 1, minWidth: 220 }}>
+                    <div style={{ fontWeight: 600, fontSize: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <Send size={15} aria-hidden="true" /> {t('tg.title')}
+                      {telegram.linked && <span className="badge badge-low" style={{ fontSize: 10.5 }}>{t('tg.connected')}</span>}
+                    </div>
+                    <div style={hint}>{telegramWaiting && !telegram.linked ? t('tg.waiting') : t('tg.hint')}</div>
+                    {telegram.linked && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
+                        <label htmlFor="tg-priority" style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>{t('tg.minPriority')}</label>
+                        <select
+                          id="tg-priority"
+                          className="input"
+                          style={{ width: 'auto', padding: '6px 10px', fontSize: 13 }}
+                          value={telegram.min_priority}
+                          onChange={(e) => void saveTelegram(telegram.enabled, e.target.value)}
+                        >
+                          <option value="critical">{t('tg.critical')}</option>
+                          <option value="high">{t('tg.high')}</option>
+                          <option value="medium">{t('tg.medium')}</option>
+                        </select>
+                        <button type="button" className="btn btn-ghost" style={{ fontSize: 12.5, padding: '6px 10px' }} onClick={() => void disconnectTelegram()}>
+                          {t('tg.disconnect')}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  {telegram.linked ? (
+                    <Toggle checked={telegram.enabled} onChange={(value) => void saveTelegram(value, telegram.min_priority)} label={t('tg.title')} />
+                  ) : (
+                    <button type="button" className="btn btn-primary" style={{ fontSize: 13 }} onClick={() => void connectTelegram()}>
+                      <Send size={14} aria-hidden="true" /> {t('tg.connect')}
+                    </button>
+                  )}
                 </div>
               )}
 

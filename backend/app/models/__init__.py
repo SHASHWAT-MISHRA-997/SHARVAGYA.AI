@@ -7,9 +7,10 @@ from app.models.alert import Alert
 from app.models.watchlist import Watchlist
 from app.models.chat import ChatMemory, ChatMessage
 from app.models.briefing import BriefingSubscription
+from app.models.telegram import TelegramLink
 
 __all__ = [
     "User", "Organization", "OrgMember",
     "Event", "RiskScore", "Alert",
-    "Watchlist", "ChatMessage", "ChatMemory", "BriefingSubscription",
+    "Watchlist", "ChatMessage", "ChatMemory", "BriefingSubscription", "TelegramLink",
 ]

@@ -13,6 +13,7 @@ celery_app = Celery(
     include=[
         "app.tasks.ingestion_tasks",
         "app.tasks.briefing_tasks",
+        "app.tasks.telegram_tasks",
     ],
 )
 
