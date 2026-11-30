@@ -27,6 +27,11 @@ Live at **https://sharvagyaai.cloud**.
 - **Anti-phishing.** A domain-trust engine (`backend/app/core/domain_trust.py`) classifies each link as *official*, *trusted media*, *reference*, *unverified* or *suspicious*. Suspicious links are never shown as sources, and the browser refuses any link that isn't plain `https`.
 - **Honest AI assistant.** The assistant ranks official sources first, drops look-alike sites, labels unverified sources, and is instructed never to write or guess a URL itself.
 - **Alerts, analytics, risk scores and watchlists** for each organisation workspace.
+- **Daily briefing.** The last 24 hours of verified events in a few points. Every point cites its event, and any number it gives must appear in the cited facts. Users can opt in to a daily email.
+- **Country profiles and 3D globe.** Risk index, trend, event timeline and UNHCR displacement figures for each country, with a Map / 3D globe toggle on the dashboard.
+- **Fire detections.** NASA FIRMS satellite fire detections (VIIRS NOAA-20, last 24 hours) on country profiles. Only detections inside the country's border are counted (Natural Earth borders, pinned by SHA-256).
+- **Fact check.** A Fact check page, and the assistant, show what professional fact-checkers have published about a claim (Google Fact Check Tools). SHARVAGYA.AI shows the publishers' own ratings and gives no verdict of its own.
+- **Telegram alerts.** Connect the bot from Manage to get high or critical alerts on verified events in Telegram. Pause it any time, or send `/stop`.
 
 ## Architecture
 
@@ -93,6 +98,18 @@ The assistant tries engines in this order (`AI_CHAT_PROVIDER_ORDER=groq,ollama,l
 
 Questions like "is this link real?" and "what is my name?" are answered instantly by the built-in domain checker and memory, without any model.
 
+### Optional free data keys
+
+Each feature turns itself off when its key is missing. Put keys only in `.env`, never in code.
+
+| Key | Feature | Where to get it (free) |
+|---|---|---|
+| `NASA_FIRMS_MAP_KEY` | Fire detections | firms.modaps.eosdis.nasa.gov/api/map_key |
+| `GOOGLE_FACTCHECK_API_KEY` | Fact check | Google Cloud Console: enable the Fact Check Tools API, then create an API key restricted to that API |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | Telegram alerts | @BotFather in Telegram |
+
+Only the production server registers the Telegram webhook. A local copy that uses the same bot never takes it over.
+
 ## Security
 
 - Shared rate limits through Redis on every API route, with stricter limits on sign-in and password reset, plus per-IP request and connection limits in Nginx.
@@ -101,6 +118,8 @@ Questions like "is this link real?" and "what is my name?" are answered instantl
 - Google tokens are verified for audience, issuer and a genuinely verified email.
 - Strict Content-Security-Policy, `X-Frame-Options: DENY`, `nosniff`, `no-store` on API responses, and no server version banners.
 - `.env` files are excluded from git **and** from Docker images.
+- Telegram: the webhook accepts only requests that carry Telegram's secret header (compared in constant time) and ignores group chats. Linking uses a one-time code that expires after 10 minutes, and only the private chat ID is stored. Messages are sent as plain text, at most 30 per user per hour.
+- Bot tokens and API keys are never written to logs.
 - Dependencies are audited: `npm audit` and `pip-audit` both report 0 known vulnerabilities at the time of this release.
 
 Run the source-verification tests:
@@ -123,6 +142,10 @@ docker compose exec backend sh -c "pip install -q pytest && python -m pytest tes
 | GET | `/api/v1/events` | Events |
 | GET | `/api/v1/alerts` | Alerts |
 | POST | `/api/v1/chat` | AI assistant |
+| GET | `/api/v1/intel/briefing` | Daily briefing |
+| GET | `/api/v1/intel/countries/{country}` | Country profile, with fire detections and displacement figures |
+| GET | `/api/v1/intel/factcheck?q=` | Published fact-checks about a claim |
+| GET, POST, PUT, DELETE | `/api/v1/telegram/link` | Telegram alert connection |
 
 ## Install as an app / Microsoft Store
 
