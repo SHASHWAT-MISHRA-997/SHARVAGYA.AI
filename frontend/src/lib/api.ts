@@ -120,6 +120,7 @@ export const intelAPI = {
   country: (name: string) => api.get(`/intel/countries/${encodeURIComponent(name)}`),
   briefing: (language: string) => api.get('/intel/briefing', { params: { language }, timeout: 90000 }),
   briefingSubscription: () => api.get('/intel/briefing/subscription'),
+  factCheck: (q: string, language?: string) => api.get('/intel/factcheck', { params: { q, ...(language ? { language } : {}) } }),
   setBriefingSubscription: (enabled: boolean, language: string) =>
     api.put('/intel/briefing/subscription', { enabled, language }),
 };

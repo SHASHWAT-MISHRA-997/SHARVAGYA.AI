@@ -136,6 +136,18 @@ const en = {
   'country.noIndex': 'No verified events in the last 7 days.',
   'map.flat': 'Map',
   'map.globe': '3D globe',
+  'nav.verify': 'Fact check',
+  'verify.title': 'Fact check',
+  'verify.subtitle': 'See what professional fact-checkers published about a claim.',
+  'verify.placeholder': 'Type a claim, e.g. NASA confirms 15 days of darkness',
+  'verify.search': 'Check',
+  'verify.none': 'No published fact-check was found for this claim. That does not mean it is true or false.',
+  'verify.claimant': 'Claimed by',
+  'verify.rating': 'Rating',
+  'verify.note': 'Ratings are the publishers\' own conclusions. SHARVAGYA.AI does not give its own verdict.',
+  'country.fires': 'Fire detections (NASA FIRMS)',
+  'country.firesHint': 'Satellite heat detections in the last 24 hours, usually vegetation fires.',
+  'country.firesHigh': 'High confidence',
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -226,6 +238,18 @@ const hi: Record<TranslationKey, string> = {
   'country.noIndex': 'पिछले 7 दिनों में कोई सत्यापित घटना नहीं।',
   'map.flat': 'मानचित्र',
   'map.globe': '3D ग्लोब',
+  'nav.verify': 'फ़ैक्ट चेक',
+  'verify.title': 'फ़ैक्ट चेक',
+  'verify.subtitle': 'देखें कि पेशेवर फ़ैक्ट-चेकर्स ने किसी दावे के बारे में क्या प्रकाशित किया।',
+  'verify.placeholder': 'कोई दावा लिखें, जैसे NASA ने 15 दिन अंधेरे की पुष्टि की',
+  'verify.search': 'जाँचें',
+  'verify.none': 'इस दावे पर कोई प्रकाशित फ़ैक्ट-चेक नहीं मिला। इसका अर्थ यह नहीं कि यह सच या झूठ है।',
+  'verify.claimant': 'दावा करने वाला',
+  'verify.rating': 'रेटिंग',
+  'verify.note': 'रेटिंग प्रकाशकों के अपने निष्कर्ष हैं। SHARVAGYA.AI अपना फ़ैसला नहीं देता।',
+  'country.fires': 'आग का पता (NASA FIRMS)',
+  'country.firesHint': 'पिछले 24 घंटों में उपग्रह से मिली गर्मी, आमतौर पर वनस्पति की आग।',
+  'country.firesHigh': 'उच्च विश्वसनीयता',
 };
 
 export const TRANSLATION_KEYS = Object.keys(en) as TranslationKey[];

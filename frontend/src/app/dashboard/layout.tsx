@@ -4,11 +4,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import {
-  LayoutDashboard, AlertTriangle, BarChart3,
-  LogOut, Info, Menu, X,
-  MapPinned, SlidersHorizontal,
-} from 'lucide-react';
+import { AlertTriangle, BarChart3, Info, LayoutDashboard, LogOut, MapPinned, Menu, SearchCheck, SlidersHorizontal, X } from 'lucide-react';
 import ThemeToggle from '@/components/ThemeToggle';
 import AssistantWidget from '@/components/AssistantWidget';
 import BrandMark from '@/components/BrandMark';
@@ -21,6 +17,7 @@ const navItems = [
   { href: '/dashboard/events', key: 'nav.events', icon: MapPinned },
   { href: '/dashboard/alerts', key: 'nav.alerts', icon: AlertTriangle },
   { href: '/dashboard/analytics', key: 'nav.analytics', icon: BarChart3 },
+  { href: '/dashboard/verify', key: 'nav.verify', icon: SearchCheck },
   { href: '/dashboard/manage', key: 'nav.manage', icon: SlidersHorizontal },
   { href: '/dashboard/about', key: 'nav.about', icon: Info },
 ] as const;

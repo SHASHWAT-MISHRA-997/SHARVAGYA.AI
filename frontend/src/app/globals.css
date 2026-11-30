@@ -1243,3 +1243,37 @@ select.input { cursor: pointer; }
 }
 
 .view-toggle button:focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 2px; }
+
+/* ── Fact check ── */
+.verify-form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.verify-form .input { flex: 1; min-width: 0; }
+.verify-form .btn { flex: none; min-width: 92px; }
+
+.verify-review {
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-primary);
+  background: var(--bg-hover);
+}
+
+.verify-rating {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  color: var(--accent-amber);
+  border: 1px solid rgba(255, 194, 75, 0.4);
+  background: rgba(255, 194, 75, 0.08);
+}
+
+@media (max-width: 640px) {
+  .verify-form { flex-wrap: wrap; }
+  .verify-form > svg { display: none; }
+  .verify-form .btn { width: 100%; }
+}

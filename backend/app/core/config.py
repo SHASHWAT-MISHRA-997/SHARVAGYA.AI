@@ -115,6 +115,12 @@ class Settings(BaseSettings):
     SMTP_STARTTLS: bool = True
     SMTP_USE_TLS: bool = False
     SMTP_INBOX_URL: Optional[str] = None
+
+    # Free data services (Batch 2). Each feature is off until its key is set.
+    NASA_FIRMS_MAP_KEY: Optional[str] = None
+    GOOGLE_FACTCHECK_API_KEY: Optional[str] = None
+    TELEGRAM_BOT_TOKEN: Optional[str] = None
+    TELEGRAM_BOT_USERNAME: Optional[str] = None
     FRONTEND_URL: str = "http://localhost:3000"
     GOOGLE_CLIENT_ID: Optional[str] = None
 

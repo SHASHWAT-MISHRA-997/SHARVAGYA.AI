@@ -1597,6 +1597,54 @@ def _build_link_check_response(message: str) -> Optional[str]:
     return "\n".join(lines)
 
 
+_FACT_CHECK_RE = re.compile(
+    r"(fact[ -]?check|is (it|this|that) (true|real|fake|correct)|true or false|hoax|misinformation|"
+    r"rumou?r|viral (claim|video|post|message)|did .{3,60} really|"
+    r"(kya|kiya) (ye|yeh|yah|woh|wo) (sach|sahi|fake|jhooth|jhoot)|sach hai|fake hai|jhooth hai|afwah)",
+    re.IGNORECASE,
+)
+
+_FACT_CHECK_FILLER_RE = re.compile(
+    r"\b(fact[ -]?check|is (it|this|that) (true|real|fake|correct)|true or false|please|can you|tell me|"
+    r"kya|kiya|ye|yeh|yah|sach|sahi|fake|hai|jhooth|jhoot|afwah)\b|[?!.:]",
+    re.IGNORECASE,
+)
+
+
+async def _fact_check_context(message: str) -> tuple[Optional[str], list[dict[str, Any]]]:
+    """Published fact-checks about the user's claim (Google Fact Check Tools)."""
+    from app.services import factcheck
+
+    if not factcheck.configured():
+        return None, []
+    query = re.sub(r"\s+", " ", _FACT_CHECK_FILLER_RE.sub(" ", message or "")).strip()
+    if len(query) < 4:
+        return None, []
+    found = await factcheck.search(query, limit=4)
+    claims = found.get("claims") or []
+    if not claims:
+        return (
+            "Fact-check lookup: no published fact-check was found for this claim in Google Fact Check Tools. "
+            "Say so plainly; do not declare the claim true or false yourself.",
+            [],
+        )
+    lines, sources = [], []
+    for index, claim in enumerate(claims, start=1):
+        for review in claim["reviews"][:2]:
+            lines.append(
+                f"{index}. Claim: {claim['text']} | {review['publisher']} rated it: \"{review['rating']}\" "
+                f"({review['date'][:10] or 'date not given'}) | {review['url']}"
+            )
+            sources.append({"title": f"{review['publisher']}: {review['rating']} - {review['title'] or claim['text']}"[:200],
+                            "url": review["url"], "source": review["publisher"]})
+    context = (
+        "Published fact-checks (Google Fact Check Tools). Report what these publishers concluded, naming the publisher "
+        "and its exact rating, and note if they disagree. Do not add your own verdict or anything they did not say. "
+        "Only use the ones that match the user's claim:" + chr(10) + chr(10).join(lines)
+    )
+    return context, sources
+
+
 _CONVERSATION_META_RE = re.compile(
     r"(what did i (ask|say|tell)|what have i asked|you (said|told me)|earlier in (this|our) (chat|conversation)|"
     r"(first|last|previous) (question|message)|this conversation|our conversation|summari[sz]e (our|this) chat|"
@@ -1729,6 +1777,13 @@ async def generate_chat_response(
         web_sources = _prepare_sources(await _gather_web_sources(message))
         if web_sources:
             chat_messages.append({"role": "system", "content": _build_web_context_message(message, web_sources)})
+
+    fact_sources: list[dict[str, Any]] = []
+    if not conversational and _FACT_CHECK_RE.search(message or ""):
+        fact_context, fact_sources = await _fact_check_context(message)
+        if fact_context:
+            chat_messages.append({"role": "system", "content": fact_context})
+        official_sources = _prepare_sources([*fact_sources, *official_sources])
 
     combined_sources = _prepare_sources([*official_sources, *web_sources])
     has_evidence = bool(combined_sources)

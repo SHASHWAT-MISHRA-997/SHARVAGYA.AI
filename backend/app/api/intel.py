@@ -36,7 +36,7 @@ from app.db.database import get_db
 from app.models.event import Event
 from app.models.briefing import BriefingSubscription
 from app.services import briefing as briefing_service
-from app.services import unhcr
+from app.services import factcheck, firms, unhcr
 
 router = APIRouter(prefix="/intel", tags=["Intelligence"])
 
@@ -254,6 +254,26 @@ class Displacement(BaseModel):
     api_url: str
 
 
+class FireHotspot(BaseModel):
+    lat: float
+    lng: float
+    frp: float
+    confidence: str
+    time: str
+
+
+class Wildfires(BaseModel):
+    iso3: str
+    window_hours: int
+    detections: int
+    high_confidence: int
+    max_frp: float
+    latest: Optional[str]
+    hotspots: list[FireHotspot]
+    source: str
+    source_url: str
+
+
 class CountryProfile(BaseModel):
     country: str
     generated_at: datetime
@@ -264,6 +284,8 @@ class CountryProfile(BaseModel):
     types: dict[str, int]
     timeline: list[TimelineEvent]
     displacement: Optional[Displacement]
+    wildfires: Optional[Wildfires] = None
+    wildfires_available: bool = False
     method: str
 
 
@@ -321,6 +343,7 @@ async def country_profile(
     ]
 
     displacement = await unhcr.displacement_for(display_name)
+    fires = await firms.fires_for(display_name)
     return CountryProfile(
         country=display_name,
         generated_at=now,
@@ -331,6 +354,8 @@ async def country_profile(
         types=dict(sorted(types.items(), key=lambda kv: kv[1], reverse=True)),
         timeline=timeline,
         displacement=Displacement(**displacement) if displacement else None,
+        wildfires=Wildfires(**fires) if fires else None,
+        wildfires_available=firms.configured(),
         method=intel.method,
     )
 
@@ -413,3 +438,39 @@ async def set_briefing_subscription(
     await db.commit()
     return BriefingSubscriptionState(enabled=row.enabled, language=row.language,
                                      email_available=bool(settings.SMTP_HOST and settings.SMTP_FROM))
+
+
+# ── Fact-check search ───────────────────────────────────────────────────────
+class FactReview(BaseModel):
+    publisher: str
+    site: str
+    url: str
+    title: str
+    rating: str
+    date: str
+    language: str
+    domain_category: str
+
+
+class FactClaim(BaseModel):
+    text: str
+    claimant: str
+    date: str
+    reviews: list[FactReview]
+
+
+class FactCheckResponse(BaseModel):
+    query: str
+    configured: bool
+    claims: list[FactClaim]
+    error: Optional[str] = None
+
+
+@router.get("/factcheck", response_model=FactCheckResponse)
+async def fact_check(
+    q: str = Query(..., min_length=3, max_length=300),
+    language: Optional[str] = Query(None, pattern=r"^[a-z]{2}$"),
+    org_context: tuple = Depends(get_current_org),
+):
+    """Published fact-checks about a claim (from Google Fact Check Tools)."""
+    return await factcheck.search(q, language)

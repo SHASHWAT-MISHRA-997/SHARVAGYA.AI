@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { ArrowLeft, ExternalLink, Gauge, MapPin, Minus, Tent, TrendingDown, TrendingUp, Users } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Flame, Gauge, MapPin, Minus, Tent, TrendingDown, TrendingUp, Users } from 'lucide-react';
 import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { intelAPI } from '@/lib/api';
 import { useI18n, useTimeAgo } from '@/lib/i18n';
@@ -25,6 +25,8 @@ type Profile = {
   types: Record<string, number>;
   timeline: TimelineEvent[];
   displacement: null | { year: number; refugees: number; asylum_seekers: number; idps: number; source: string; source_url: string; api_url: string };
+  wildfires: null | { iso3: string; window_hours: number; detections: number; high_confidence: number; max_frp: number; latest: string | null; source: string; source_url: string };
+  wildfires_available: boolean;
   method: string;
 };
 
@@ -84,6 +86,7 @@ export default function CountryProfilePage() {
   const risk = profile.risk;
   const Trend = risk ? TREND_ICON[risk.trend] : Minus;
   const disp = profile.displacement;
+  const fires = profile.wildfires;
 
   return (
     <div>
@@ -194,6 +197,35 @@ export default function CountryProfilePage() {
               <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 8 }}>{t('common.noData')}</p>
             )}
           </section>
+
+          {profile.wildfires_available && (
+            <section className="glass-card" style={{ padding: 18 }} aria-label={t('country.fires')}>
+              <h2 style={{ fontSize: 15, fontWeight: 700, marginBottom: 4, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Flame size={16} color="var(--accent-rose)" aria-hidden="true" /> {t('country.fires')}
+              </h2>
+              <p style={{ fontSize: 11.5, color: 'var(--text-muted)', marginBottom: 12 }}>{t('country.firesHint')}</p>
+              {fires ? (
+                <>
+                  {[
+                    { label: t('country.fires'), value: number.format(fires.detections) },
+                    { label: t('country.firesHigh'), value: number.format(fires.high_confidence) },
+                    { label: 'Max FRP (MW)', value: number.format(fires.max_frp) },
+                  ].map((row) => (
+                    <div key={row.label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '9px 0', borderTop: '1px solid var(--border-primary)' }}>
+                      <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{row.label}</span>
+                      <strong style={{ fontFamily: 'var(--font-display)', fontSize: 17 }}>{row.value}</strong>
+                    </div>
+                  ))}
+                  {fires.latest && <p style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 6 }}>{t('common.updated')} {formatDateTime(fires.latest)}</p>}
+                  <a href={safeExternalUrl(fires.source_url) || '#'} target="_blank" rel="noopener noreferrer nofollow" className="auth-link" style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 10 }}>
+                    <ExternalLink size={12} aria-hidden="true" /> {fires.source}
+                  </a>
+                </>
+              ) : (
+                <p style={{ fontSize: 13, color: 'var(--text-muted)' }}>{t('common.noData')}</p>
+              )}
+            </section>
+          )}
 
           <section className="glass-card" style={{ padding: 18 }}>
             <h2 style={{ fontSize: 13, fontWeight: 700, marginBottom: 6, color: 'var(--text-secondary)' }}>Method</h2>
