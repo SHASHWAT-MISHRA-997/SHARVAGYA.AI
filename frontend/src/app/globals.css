@@ -1301,3 +1301,13 @@ select.input { cursor: pointer; }
   word-break: break-all;
   user-select: all;
 }
+
+.verify-rating { max-width: 100%; overflow-wrap: anywhere; }
+.verify-rating-full {
+  margin-top: 8px;
+  padding-left: 10px;
+  border-left: 2px solid rgba(255, 194, 75, 0.55);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}

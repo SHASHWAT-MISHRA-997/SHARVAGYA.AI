@@ -19,6 +19,15 @@ function hostOf(url: string): string {
   }
 }
 
+/** Short ratings ("False") show as a badge; long explanations are cut at a word, never mid-word. */
+function shortRating(rating: string): { badge: string; full: string | null } {
+  const text = (rating || '').trim();
+  if (text.length <= 60) return { badge: text || '—', full: null };
+  const cut = text.slice(0, 60);
+  const atWord = cut.slice(0, Math.max(cut.lastIndexOf(' '), 30)).replace(/[\s,.;:–-]+$/, '');
+  return { badge: `${atWord}…`, full: text };
+}
+
 /** Published fact-checks about a claim. SHARVAGYA shows the publishers' ratings only. */
 export default function VerifyPage() {
   const { t, language } = useI18n();
@@ -94,14 +103,16 @@ export default function VerifyPage() {
               {claim.reviews.map((review) => {
                 const href = safeExternalUrl(review.url);
                 const trusted = review.domain_category === 'official' || review.domain_category === 'trusted_media';
+                const rating = shortRating(review.rating);
                 return (
                   <div key={review.url} className="verify-review">
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                       <ShieldCheck size={15} color={trusted ? 'var(--accent-emerald)' : 'var(--text-muted)'} aria-hidden="true" />
                       <strong style={{ fontSize: 13 }}>{review.publisher || hostOf(review.url)}</strong>
-                      <span className="verify-rating">{t('verify.rating')}: {review.rating || '—'}</span>
+                      <span className="verify-rating">{t('verify.rating')}: {rating.badge}</span>
                       {review.date && <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{formatDateTime(review.date)}</span>}
                     </div>
+                    {rating.full && <p className="verify-rating-full">{rating.full}</p>}
                     {review.title && <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 6, lineHeight: 1.5 }}>{review.title}</p>}
                     {href && (
                       <a href={href} target="_blank" rel="noopener noreferrer nofollow" className="auth-link" style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 6 }}>

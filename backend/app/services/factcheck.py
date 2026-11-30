@@ -43,7 +43,7 @@ async def search(query: str, language: str | None = None, limit: int = 8) -> dic
     if not query or not configured():
         return result
 
-    key = f"factcheck:v1:{language or '-'}:{query.lower()}"
+    key = f"factcheck:v2:{language or '-'}:{query.lower()}"
     now = time.time()
     if key in _memory and now - _memory[key][0] < CACHE_SECONDS:
         return _memory[key][1]
@@ -83,7 +83,7 @@ async def search(query: str, language: str | None = None, limit: int = 8) -> dic
                 "site": _clean(publisher.get("site") or verdict.get("host"), 120),
                 "url": url,
                 "title": _clean(review.get("title"), 300),
-                "rating": _clean(review.get("textualRating"), 120),
+                "rating": _clean(review.get("textualRating"), 400),
                 "date": _clean(review.get("reviewDate"), 40),
                 "language": _clean(review.get("languageCode"), 10),
                 "domain_category": verdict["category"],
