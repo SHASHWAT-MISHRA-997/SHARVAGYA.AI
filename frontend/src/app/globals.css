@@ -1277,3 +1277,27 @@ select.input { cursor: pointer; }
   .verify-form > svg { display: none; }
   .verify-form .btn { width: 100%; }
 }
+
+/* ── Telegram connect fallback ── */
+.tg-fallback {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px dashed var(--border-strong);
+  background: var(--bg-hover);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tg-command {
+  display: block;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12.5px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-primary);
+  word-break: break-all;
+  user-select: all;
+}

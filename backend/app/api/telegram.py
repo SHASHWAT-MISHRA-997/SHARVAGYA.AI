@@ -32,6 +32,8 @@ class TelegramState(BaseModel):
 
 class TelegramLinkStart(BaseModel):
     url: str
+    command: str
+    bot_url: str
     expires_in: int
 
 
@@ -66,7 +68,12 @@ async def start_link(org_context: tuple = Depends(get_current_org)):
     user, _, _ = org_context
     code = telegram.new_link_code()
     await redis.set(LINK_KEY + code, str(user.id), ex=telegram.LINK_TTL_SECONDS)
-    return TelegramLinkStart(url=telegram.deep_link(code), expires_in=telegram.LINK_TTL_SECONDS)
+    return TelegramLinkStart(
+        url=telegram.deep_link(code),
+        command=f"/start {code}",
+        bot_url=f"https://t.me/{settings.TELEGRAM_BOT_USERNAME}",
+        expires_in=telegram.LINK_TTL_SECONDS,
+    )
 
 
 @router.put("/link", response_model=TelegramState)
@@ -98,7 +105,9 @@ async def remove_link(org_context: tuple = Depends(get_current_org), db: AsyncSe
 
 HELP = (
     "SHARVAGYA.AI alerts\n\n"
-    "To connect, open SHARVAGYA.AI → Manage → Connect Telegram.\n"
+    "To connect: open SHARVAGYA.AI → Manage → Connect Telegram.\n"
+    "If this chat opens without connecting, copy the message shown in Manage "
+    "(it starts with /start) and send it here.\n\n"
     "/status - show connection\n/stop - stop alerts and disconnect"
 )
 
@@ -138,6 +147,8 @@ async def webhook(
     chat_id = chat["id"]
     command, _, arg = text.partition(" ")
     command = command.split("@", 1)[0].lower()
+    # Log the kind of message only - never the text or the code.
+    logger.info("telegram_update", command=command if command.startswith("/") else "text", has_arg=bool(arg.strip()))
 
     if command == "/start" and arg.strip():
         user_id = await _consume_code(arg.strip())

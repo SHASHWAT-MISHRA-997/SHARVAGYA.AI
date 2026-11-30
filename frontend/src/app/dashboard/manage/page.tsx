@@ -74,6 +74,19 @@ export default function ManagePage() {
   const [briefingEmail, setBriefingEmail] = useState<{ enabled: boolean; email_available: boolean } | null>(null);
   const [telegram, setTelegram] = useState<TelegramState | null>(null);
   const [telegramWaiting, setTelegramWaiting] = useState(false);
+  const [telegramCommand, setTelegramCommand] = useState<{ command: string; botUrl: string } | null>(null);
+  const [telegramCopied, setTelegramCopied] = useState(false);
+
+  const copyTelegramCommand = async () => {
+    if (!telegramCommand) return;
+    try {
+      await navigator.clipboard.writeText(telegramCommand.command);
+      setTelegramCopied(true);
+      window.setTimeout(() => setTelegramCopied(false), 2500);
+    } catch {
+      setTelegramCopied(false);
+    }
+  };
 
   const loadTelegram = () =>
     telegramAPI
@@ -112,6 +125,9 @@ export default function ManagePage() {
       if (!url.startsWith('https://t.me/')) throw new Error('bad link');
       if (popup) popup.location.href = url;
       else window.location.href = url;
+      const command = String(res.data?.command || '');
+      const botUrl = String(res.data?.bot_url || '');
+      setTelegramCommand(command.startsWith('/start ') && botUrl.startsWith('https://t.me/') ? { command, botUrl } : null);
       setTelegramWaiting(true);
     } catch (err: any) {
       popup?.close();
@@ -254,6 +270,20 @@ export default function ManagePage() {
                       {telegram.linked && <span className="badge badge-low" style={{ fontSize: 10.5 }}>{t('tg.connected')}</span>}
                     </div>
                     <div style={hint}>{telegramWaiting && !telegram.linked ? t('tg.waiting') : t('tg.hint')}</div>
+                    {telegramWaiting && !telegram.linked && telegramCommand && (
+                      <div className="tg-fallback">
+                        <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{t('tg.fallback')}</div>
+                        <code className="tg-command">{telegramCommand.command}</code>
+                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                          <button type="button" className="btn btn-primary" style={{ fontSize: 12.5, padding: '6px 12px' }} onClick={() => void copyTelegramCommand()}>
+                            {telegramCopied ? t('tg.copied') : t('tg.copy')}
+                          </button>
+                          <a className="btn btn-ghost" style={{ fontSize: 12.5, padding: '6px 12px' }} href={telegramCommand.botUrl} target="_blank" rel="noopener noreferrer">
+                            {t('tg.openBot')}
+                          </a>
+                        </div>
+                      </div>
+                    )}
                     {telegram.linked && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
                         <label htmlFor="tg-priority" style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>{t('tg.minPriority')}</label>

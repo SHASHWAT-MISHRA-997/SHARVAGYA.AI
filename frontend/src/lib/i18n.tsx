@@ -158,6 +158,10 @@ const en = {
   'tg.critical': 'Critical only',
   'tg.high': 'High and above',
   'tg.medium': 'Medium and above',
+  'tg.fallback': 'Not connected after pressing Start? Copy this message and send it to the bot:',
+  'tg.copy': 'Copy message',
+  'tg.copied': 'Copied',
+  'tg.openBot': 'Open bot',
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -270,6 +274,10 @@ const hi: Record<TranslationKey, string> = {
   'tg.critical': 'केवल गंभीर',
   'tg.high': 'उच्च और ऊपर',
   'tg.medium': 'मध्यम और ऊपर',
+  'tg.fallback': 'Start दबाने के बाद भी नहीं जुड़ा? यह संदेश कॉपी करके बॉट को भेजें:',
+  'tg.copy': 'संदेश कॉपी करें',
+  'tg.copied': 'कॉपी हो गया',
+  'tg.openBot': 'बॉट खोलें',
 };
 
 export const TRANSLATION_KEYS = Object.keys(en) as TranslationKey[];

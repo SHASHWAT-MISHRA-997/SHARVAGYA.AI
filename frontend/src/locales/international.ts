@@ -13,6 +13,7 @@ const international: Record<string, string[]> = {
     'Resumen de hoy', 'Últimas 24 horas · solo fuentes oficiales verificadas', 'No hay nuevos eventos oficiales verificados en las últimas 24 horas.', 'Enviarme este resumen por correo cada mañana', 'Se envía a diario a las 07:30 IST (02:00 UTC). Desactívalo cuando quieras.', 'Perfil del país', 'Abrir perfil del país', 'Eventos verificados · últimos 30 días', 'Desplazamiento (UNHCR)', 'Refugiados', 'Desplazados internos', 'Solicitantes de asilo', 'No hay eventos verificados en los últimos 7 días.', 'Mapa', 'Globo 3D',
     'Verificación', 'Verificación de datos', 'Consulta lo que publicaron verificadores profesionales sobre una afirmación.', 'Escribe una afirmación, p. ej. la NASA confirma 15 días de oscuridad', 'Comprobar', 'No se encontró ninguna verificación publicada sobre esta afirmación. Eso no significa que sea verdadera o falsa.', 'Afirmado por', 'Calificación', 'Las calificaciones son conclusiones de los propios editores. SHARVAGYA.AI no emite su propio veredicto.', 'Detecciones de incendios (NASA FIRMS)', 'Detecciones de calor por satélite en las últimas 24 horas, normalmente incendios de vegetación.', 'Alta confianza',
     'Alertas de Telegram', 'Recibe en Telegram las nuevas alertas sobre eventos verificados. Solo se guarda tu ID de chat.', 'Conectar Telegram', 'Pulsa Start en Telegram y vuelve aquí.', 'Conectado', 'Desconectar', 'Enviar alertas desde', 'Solo críticas', 'Alta y superior', 'Media y superior',
+    '¿No se conectó después de pulsar Start? Copia este mensaje y envíalo al bot:', 'Copiar mensaje', 'Copiado', 'Abrir bot',
   ],
   fr: [
     'Tableau de bord', 'Événements', 'Alertes', 'Analyses', 'Gestion', 'À propos', 'Se déconnecter', 'Créé par',
@@ -24,6 +25,7 @@ const international: Record<string, string[]> = {
     'Briefing du jour', 'Dernières 24 heures · sources officielles vérifiées uniquement', 'Aucun nouvel événement officiel vérifié au cours des dernières 24 heures.', 'M\'envoyer ce briefing par e-mail chaque matin', 'Envoyé chaque jour à 07:30 IST (02:00 UTC). Désactivable à tout moment.', 'Profil du pays', 'Ouvrir le profil du pays', 'Événements vérifiés · 30 derniers jours', 'Déplacements (UNHCR)', 'Réfugiés', 'Déplacés internes', 'Demandeurs d\'asile', 'Aucun événement vérifié au cours des 7 derniers jours.', 'Carte', 'Globe 3D',
     'Vérification', 'Vérification des faits', 'Voyez ce que les vérificateurs professionnels ont publié sur une affirmation.', 'Saisissez une affirmation, ex. la NASA confirme 15 jours d\'obscurité', 'Vérifier', 'Aucune vérification publiée n\'a été trouvée pour cette affirmation. Cela ne veut pas dire qu\'elle est vraie ou fausse.', 'Affirmé par', 'Verdict', 'Les verdicts sont les conclusions des éditeurs eux-mêmes. SHARVAGYA.AI ne donne pas son propre avis.', 'Détections d\'incendies (NASA FIRMS)', 'Détections de chaleur par satellite sur les dernières 24 heures, généralement des feux de végétation.', 'Haute confiance',
     'Alertes Telegram', 'Recevez sur Telegram les nouvelles alertes sur des événements vérifiés. Seul votre identifiant de chat est enregistré.', 'Connecter Telegram', 'Appuyez sur Start dans Telegram, puis revenez ici.', 'Connecté', 'Déconnecter', 'Envoyer les alertes à partir de', 'Critiques uniquement', 'Élevée et plus', 'Moyenne et plus',
+    'Pas connecté après avoir appuyé sur Start ? Copiez ce message et envoyez-le au bot :', 'Copier le message', 'Copié', 'Ouvrir le bot',
   ],
   de: [
     'Dashboard', 'Ereignisse', 'Warnungen', 'Analysen', 'Verwaltung', 'Über', 'Abmelden', 'Erstellt von',
@@ -35,6 +37,7 @@ const international: Record<string, string[]> = {
     'Heutiges Briefing', 'Letzte 24 Stunden · nur verifizierte offizielle Quellen', 'Keine neuen verifizierten offiziellen Ereignisse in den letzten 24 Stunden.', 'Dieses Briefing jeden Morgen per E-Mail senden', 'Täglich um 07:30 IST (02:00 UTC). Jederzeit abschaltbar.', 'Länderprofil', 'Länderprofil öffnen', 'Verifizierte Ereignisse · letzte 30 Tage', 'Vertreibung (UNHCR)', 'Flüchtlinge', 'Binnenvertriebene', 'Asylsuchende', 'Keine verifizierten Ereignisse in den letzten 7 Tagen.', 'Karte', '3D-Globus',
     'Faktencheck', 'Faktencheck', 'Sehen Sie, was professionelle Faktenprüfer zu einer Behauptung veröffentlicht haben.', 'Behauptung eingeben, z. B. NASA bestätigt 15 Tage Dunkelheit', 'Prüfen', 'Zu dieser Behauptung wurde kein veröffentlichter Faktencheck gefunden. Das bedeutet nicht, dass sie wahr oder falsch ist.', 'Behauptet von', 'Bewertung', 'Bewertungen sind die eigenen Ergebnisse der Herausgeber. SHARVAGYA.AI gibt kein eigenes Urteil ab.', 'Branderkennungen (NASA FIRMS)', 'Satellitengestützte Hitzeerkennungen der letzten 24 Stunden, meist Vegetationsbrände.', 'Hohe Zuverlässigkeit',
     'Telegram-Warnungen', 'Erhalten Sie neue Warnungen zu verifizierten Ereignissen in Telegram. Gespeichert wird nur Ihre Chat-ID.', 'Telegram verbinden', 'Tippen Sie in Telegram auf Start und kehren Sie dann hierher zurück.', 'Verbunden', 'Trennen', 'Warnungen senden ab', 'Nur kritisch', 'Hoch und höher', 'Mittel und höher',
+    'Nach Start nicht verbunden? Kopieren Sie diese Nachricht und senden Sie sie an den Bot:', 'Nachricht kopieren', 'Kopiert', 'Bot öffnen',
   ],
   pt: [
     'Painel', 'Eventos', 'Alertas', 'Análises', 'Gestão', 'Sobre', 'Sair', 'Criado por',
@@ -46,6 +49,7 @@ const international: Record<string, string[]> = {
     'Resumo de hoje', 'Últimas 24 horas · apenas fontes oficiais verificadas', 'Nenhum novo evento oficial verificado nas últimas 24 horas.', 'Enviar este resumo por e-mail todas as manhãs', 'Enviado diariamente às 07:30 IST (02:00 UTC). Desative quando quiser.', 'Perfil do país', 'Abrir perfil do país', 'Eventos verificados · últimos 30 dias', 'Deslocamento (UNHCR)', 'Refugiados', 'Deslocados internos', 'Requerentes de asilo', 'Nenhum evento verificado nos últimos 7 dias.', 'Mapa', 'Globo 3D',
     'Verificação', 'Verificação de fatos', 'Veja o que verificadores profissionais publicaram sobre uma alegação.', 'Digite uma alegação, ex.: NASA confirma 15 dias de escuridão', 'Verificar', 'Nenhuma verificação publicada foi encontrada para esta alegação. Isso não significa que seja verdadeira ou falsa.', 'Alegado por', 'Classificação', 'As classificações são conclusões dos próprios editores. A SHARVAGYA.AI não dá o seu próprio veredito.', 'Detecções de incêndio (NASA FIRMS)', 'Detecções de calor por satélite nas últimas 24 horas, geralmente incêndios de vegetação.', 'Alta confiança',
     'Alertas no Telegram', 'Receba no Telegram novos alertas sobre eventos verificados. Apenas o seu ID de chat é guardado.', 'Conectar Telegram', 'Toque em Start no Telegram e depois volte aqui.', 'Conectado', 'Desconectar', 'Enviar alertas a partir de', 'Apenas críticos', 'Alta e acima', 'Média e acima',
+    'Não conectou depois de tocar em Start? Copie esta mensagem e envie ao bot:', 'Copiar mensagem', 'Copiado', 'Abrir bot',
   ],
   it: [
     'Dashboard', 'Eventi', 'Avvisi', 'Analisi', 'Gestione', 'Informazioni', 'Esci', 'Creato da',
@@ -57,6 +61,7 @@ const international: Record<string, string[]> = {
     'Briefing di oggi', 'Ultime 24 ore · solo fonti ufficiali verificate', 'Nessun nuovo evento ufficiale verificato nelle ultime 24 ore.', 'Inviami questo briefing via e-mail ogni mattina', 'Inviato ogni giorno alle 07:30 IST (02:00 UTC). Disattivabile in qualsiasi momento.', 'Profilo del paese', 'Apri profilo del paese', 'Eventi verificati · ultimi 30 giorni', 'Sfollamento (UNHCR)', 'Rifugiati', 'Sfollati interni', 'Richiedenti asilo', 'Nessun evento verificato negli ultimi 7 giorni.', 'Mappa', 'Globo 3D',
     'Fact-checking', 'Verifica dei fatti', 'Scopri cosa hanno pubblicato i fact-checker professionisti su un\'affermazione.', 'Scrivi un\'affermazione, es. la NASA conferma 15 giorni di buio', 'Verifica', 'Nessuna verifica pubblicata trovata per questa affermazione. Ciò non significa che sia vera o falsa.', 'Affermato da', 'Valutazione', 'Le valutazioni sono conclusioni degli editori stessi. SHARVAGYA.AI non dà un proprio verdetto.', 'Rilevamenti di incendi (NASA FIRMS)', 'Rilevamenti di calore da satellite nelle ultime 24 ore, di solito incendi di vegetazione.', 'Alta affidabilità',
     'Avvisi Telegram', 'Ricevi su Telegram i nuovi avvisi su eventi verificati. Viene salvato solo il tuo ID chat.', 'Collega Telegram', 'Premi Start in Telegram, poi torna qui.', 'Collegato', 'Scollega', 'Invia avvisi da', 'Solo critici', 'Alta e superiore', 'Media e superiore',
+    'Non collegato dopo aver premuto Start? Copia questo messaggio e invialo al bot:', 'Copia messaggio', 'Copiato', 'Apri bot',
   ],
   ru: [
     'Панель', 'События', 'Оповещения', 'Аналитика', 'Управление', 'О программе', 'Выйти', 'Создатель',
@@ -68,6 +73,7 @@ const international: Record<string, string[]> = {
     'Сводка за сегодня', 'Последние 24 часа · только проверенные официальные источники', 'За последние 24 часа новых проверенных официальных событий нет.', 'Присылать эту сводку на почту каждое утро', 'Отправляется ежедневно в 07:30 IST (02:00 UTC). Можно отключить в любой момент.', 'Профиль страны', 'Открыть профиль страны', 'Проверенные события · последние 30 дней', 'Перемещение (UNHCR)', 'Беженцы', 'Внутренне перемещённые', 'Ищущие убежища', 'За последние 7 дней проверенных событий нет.', 'Карта', '3D-глобус',
     'Проверка фактов', 'Проверка фактов', 'Узнайте, что профессиональные фактчекеры опубликовали об утверждении.', 'Введите утверждение, напр. NASA подтверждает 15 дней темноты', 'Проверить', 'Опубликованных проверок этого утверждения не найдено. Это не значит, что оно истинно или ложно.', 'Автор утверждения', 'Оценка', 'Оценки — собственные выводы издателей. SHARVAGYA.AI не выносит своего вердикта.', 'Обнаружение пожаров (NASA FIRMS)', 'Тепловые аномалии со спутников за последние 24 часа, обычно пожары растительности.', 'Высокая достоверность',
     'Оповещения в Telegram', 'Получайте в Telegram новые оповещения о проверенных событиях. Сохраняется только ID чата.', 'Подключить Telegram', 'Нажмите Start в Telegram и вернитесь сюда.', 'Подключено', 'Отключить', 'Отправлять оповещения от', 'Только критические', 'Высокий и выше', 'Средний и выше',
+    'Не подключилось после нажатия Start? Скопируйте это сообщение и отправьте боту:', 'Копировать сообщение', 'Скопировано', 'Открыть бота',
   ],
   ar: [
     'لوحة التحكم', 'الأحداث', 'التنبيهات', 'التحليلات', 'الإدارة', 'حول', 'تسجيل الخروج', 'من إعداد',
@@ -79,6 +85,7 @@ const international: Record<string, string[]> = {
     'موجز اليوم', 'آخر 24 ساعة · مصادر رسمية موثقة فقط', 'لا توجد أحداث رسمية موثقة جديدة خلال آخر 24 ساعة.', 'أرسل لي هذا الموجز بالبريد كل صباح', 'يُرسل يوميًا الساعة 07:30 IST (02:00 UTC). يمكنك إيقافه في أي وقت.', 'ملف الدولة', 'فتح ملف الدولة', 'أحداث موثقة · آخر 30 يومًا', 'النزوح (UNHCR)', 'اللاجئون', 'النازحون داخليًا', 'طالبو اللجوء', 'لا توجد أحداث موثقة خلال آخر 7 أيام.', 'الخريطة', 'كرة أرضية ثلاثية الأبعاد',
     'تدقيق الحقائق', 'تدقيق الحقائق', 'اطّلع على ما نشره مدققو الحقائق المحترفون حول ادعاء ما.', 'اكتب ادعاءً، مثل: ناسا تؤكد 15 يومًا من الظلام', 'تحقّق', 'لم يُعثر على تدقيق منشور لهذا الادعاء. هذا لا يعني أنه صحيح أو خاطئ.', 'صاحب الادعاء', 'التقييم', 'التقييمات هي استنتاجات الناشرين أنفسهم. لا يصدر SHARVAGYA.AI حكمه الخاص.', 'رصد الحرائق (NASA FIRMS)', 'رصد حراري بالأقمار الصناعية خلال آخر 24 ساعة، غالبًا حرائق غطاء نباتي.', 'ثقة عالية',
     'تنبيهات تيليجرام', 'احصل على تنبيهات جديدة عن الأحداث الموثّقة في تيليجرام. يُحفظ معرّف المحادثة فقط.', 'ربط تيليجرام', 'اضغط Start في تيليجرام ثم عد إلى هنا.', 'متصل', 'قطع الاتصال', 'إرسال التنبيهات من', 'الحرجة فقط', 'مرتفع فأعلى', 'متوسط فأعلى',
+    'لم يتم الربط بعد الضغط على Start؟ انسخ هذه الرسالة وأرسلها إلى البوت:', 'نسخ الرسالة', 'تم النسخ', 'فتح البوت',
   ],
   tr: [
     'Pano', 'Olaylar', 'Uyarılar', 'Analiz', 'Yönetim', 'Hakkında', 'Çıkış yap', 'Geliştiren',
@@ -90,6 +97,7 @@ const international: Record<string, string[]> = {
     'Bugünün özeti', 'Son 24 saat · yalnızca doğrulanmış resmi kaynaklar', 'Son 24 saatte yeni doğrulanmış resmi olay yok.', 'Bu özeti her sabah bana e-postayla gönder', 'Her gün 07:30 IST (02:00 UTC) gönderilir. İstediğiniz zaman kapatın.', 'Ülke profili', 'Ülke profilini aç', 'Doğrulanmış olaylar · son 30 gün', 'Yerinden edilme (UNHCR)', 'Mülteciler', 'Ülke içinde yerinden edilenler', 'Sığınmacılar', 'Son 7 günde doğrulanmış olay yok.', 'Harita', '3D küre',
     'Doğruluk kontrolü', 'Doğruluk kontrolü', 'Profesyonel doğruluk kontrolcülerinin bir iddia hakkında ne yayımladığını görün.', 'Bir iddia yazın, ör. NASA 15 günlük karanlığı doğruladı', 'Kontrol et', 'Bu iddia için yayımlanmış bir doğruluk kontrolü bulunamadı. Bu, doğru ya da yanlış olduğu anlamına gelmez.', 'İddia eden', 'Değerlendirme', 'Değerlendirmeler yayıncıların kendi sonuçlarıdır. SHARVAGYA.AI kendi kararını vermez.', 'Yangın tespitleri (NASA FIRMS)', 'Son 24 saatte uydu ısı tespitleri, genellikle bitki örtüsü yangınları.', 'Yüksek güven',
     'Telegram uyarıları', 'Doğrulanmış olaylarla ilgili yeni uyarıları Telegram\'da alın. Yalnızca sohbet kimliğiniz saklanır.', 'Telegram\'ı bağla', 'Telegram\'da Start\'a basın, sonra buraya dönün.', 'Bağlandı', 'Bağlantıyı kes', 'Uyarı gönderme seviyesi', 'Yalnızca kritik', 'Yüksek ve üzeri', 'Orta ve üzeri',
+    'Start\'a bastıktan sonra bağlanmadı mı? Bu mesajı kopyalayıp bota gönderin:', 'Mesajı kopyala', 'Kopyalandı', 'Botu aç',
   ],
   id: [
     'Dasbor', 'Peristiwa', 'Peringatan', 'Analitik', 'Kelola', 'Tentang', 'Keluar', 'Dibuat oleh',
@@ -101,6 +109,7 @@ const international: Record<string, string[]> = {
     'Ringkasan hari ini', '24 jam terakhir · hanya sumber resmi terverifikasi', 'Tidak ada peristiwa resmi terverifikasi baru dalam 24 jam terakhir.', 'Kirim ringkasan ini ke email saya setiap pagi', 'Dikirim setiap hari pukul 07:30 IST (02:00 UTC). Matikan kapan saja.', 'Profil negara', 'Buka profil negara', 'Peristiwa terverifikasi · 30 hari terakhir', 'Pengungsian (UNHCR)', 'Pengungsi', 'Pengungsi internal', 'Pencari suaka', 'Tidak ada peristiwa terverifikasi dalam 7 hari terakhir.', 'Peta', 'Globe 3D',
     'Cek fakta', 'Cek fakta', 'Lihat apa yang dipublikasikan pemeriksa fakta profesional tentang suatu klaim.', 'Ketik klaim, mis. NASA mengonfirmasi 15 hari kegelapan', 'Periksa', 'Tidak ada cek fakta yang dipublikasikan untuk klaim ini. Itu tidak berarti klaim ini benar atau salah.', 'Diklaim oleh', 'Penilaian', 'Penilaian adalah kesimpulan penerbit sendiri. SHARVAGYA.AI tidak memberikan putusannya sendiri.', 'Deteksi kebakaran (NASA FIRMS)', 'Deteksi panas satelit dalam 24 jam terakhir, biasanya kebakaran vegetasi.', 'Keyakinan tinggi',
     'Peringatan Telegram', 'Dapatkan peringatan baru tentang peristiwa terverifikasi di Telegram. Hanya ID obrolan Anda yang disimpan.', 'Hubungkan Telegram', 'Tekan Start di Telegram, lalu kembali ke sini.', 'Terhubung', 'Putuskan', 'Kirim peringatan mulai', 'Hanya kritis', 'Tinggi ke atas', 'Sedang ke atas',
+    'Belum terhubung setelah menekan Start? Salin pesan ini dan kirim ke bot:', 'Salin pesan', 'Disalin', 'Buka bot',
   ],
   zh: [
     '仪表板', '事件', '警报', '分析', '管理', '关于', '退出登录', '开发者',
@@ -112,6 +121,7 @@ const international: Record<string, string[]> = {
     '今日简报', '过去 24 小时 · 仅限经核实的官方来源', '过去 24 小时内没有新的经核实官方事件。', '每天早上通过邮件发送此简报', '每天 07:30 IST（02:00 UTC）发送，可随时关闭。', '国家概况', '打开国家概况', '经核实的事件 · 过去 30 天', '流离失所（UNHCR）', '难民', '境内流离失所者', '寻求庇护者', '过去 7 天内没有经核实的事件。', '地图', '3D 地球',
     '事实核查', '事实核查', '查看专业事实核查机构对某一说法发布的结论。', '输入一个说法，例如 NASA 确认 15 天黑暗', '核查', '未找到针对该说法的已发布事实核查。这并不代表它是真还是假。', '说法来源', '评级', '评级是发布机构自己的结论。SHARVAGYA.AI 不给出自己的判断。', '火点探测（NASA FIRMS）', '过去 24 小时卫星探测到的热点，通常是植被火灾。', '高置信度',
     'Telegram 提醒', '在 Telegram 中接收已核实事件的新提醒。仅保存您的聊天 ID。', '连接 Telegram', '在 Telegram 中点击 Start，然后返回此处。', '已连接', '断开连接', '发送提醒级别', '仅严重', '高及以上', '中及以上',
+    '点击 Start 后仍未连接？复制此消息并发送给机器人：', '复制消息', '已复制', '打开机器人',
   ],
   ja: [
     'ダッシュボード', 'イベント', 'アラート', '分析', '管理', '概要', 'サインアウト', '作成者',
@@ -123,6 +133,7 @@ const international: Record<string, string[]> = {
     '今日のブリーフィング', '過去24時間・検証済みの公式情報源のみ', '過去24時間に新しい検証済みの公式イベントはありません。', 'このブリーフィングを毎朝メールで受け取る', '毎日 07:30 IST（02:00 UTC）に送信。いつでも停止できます。', '国のプロフィール', '国のプロフィールを開く', '検証済みイベント・過去30日', '避難民（UNHCR）', '難民', '国内避難民', '庇護申請者', '過去7日間に検証済みのイベントはありません。', '地図', '3D地球儀',
     'ファクトチェック', 'ファクトチェック', 'ある主張について専門のファクトチェッカーが公表した内容を確認できます。', '主張を入力（例: NASAが15日間の暗闇を確認）', '確認', 'この主張について公表されたファクトチェックは見つかりませんでした。真偽を意味するものではありません。', '主張者', '評価', '評価は発行元自身の結論です。SHARVAGYA.AI は独自の判定を行いません。', '火災検知（NASA FIRMS）', '過去24時間の衛星による熱検知。多くは植生火災です。', '高信頼度',
     'Telegram 通知', '検証済みイベントの新しいアラートを Telegram で受け取れます。保存されるのはチャット ID のみです。', 'Telegram を接続', 'Telegram で Start を押してから、ここに戻ってください。', '接続済み', '接続を解除', '通知する重要度', '重大のみ', '高以上', '中以上',
+    'Start を押しても接続されませんか？このメッセージをコピーしてボットに送信してください：', 'メッセージをコピー', 'コピーしました', 'ボットを開く',
   ],
   ko: [
     '대시보드', '이벤트', '경보', '분석', '관리', '소개', '로그아웃', '제작자',
@@ -134,6 +145,7 @@ const international: Record<string, string[]> = {
     '오늘의 브리핑', '지난 24시간 · 검증된 공식 출처만', '지난 24시간 동안 새로운 검증된 공식 사건이 없습니다.', '매일 아침 이 브리핑을 이메일로 받기', '매일 07:30 IST(02:00 UTC)에 발송됩니다. 언제든지 끌 수 있습니다.', '국가 프로필', '국가 프로필 열기', '검증된 사건 · 최근 30일', '강제 이주(UNHCR)', '난민', '국내 실향민', '망명 신청자', '최근 7일 동안 검증된 사건이 없습니다.', '지도', '3D 지구본',
     '팩트체크', '팩트체크', '전문 팩트체커가 어떤 주장에 대해 발표한 내용을 확인하세요.', '주장을 입력하세요. 예: NASA, 15일간의 어둠 확인', '확인', '이 주장에 대해 발표된 팩트체크를 찾지 못했습니다. 참이나 거짓이라는 뜻은 아닙니다.', '주장한 사람', '평가', '평가는 발행처 자체의 결론입니다. SHARVAGYA.AI는 자체 판정을 내리지 않습니다.', '화재 감지(NASA FIRMS)', '지난 24시간 동안 위성이 감지한 열, 대개 식생 화재입니다.', '높은 신뢰도',
     '텔레그램 알림', '검증된 이벤트의 새 알림을 텔레그램으로 받으세요. 채팅 ID만 저장됩니다.', '텔레그램 연결', '텔레그램에서 Start를 누른 후 여기로 돌아오세요.', '연결됨', '연결 해제', '알림 수준', '심각만', '높음 이상', '보통 이상',
+    'Start를 눌러도 연결되지 않나요? 이 메시지를 복사해 봇에게 보내세요:', '메시지 복사', '복사됨', '봇 열기',
   ],
 };
 
