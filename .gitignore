@@ -41,3 +41,6 @@ Thumbs.db
 
 # Local temp and browser profiles
 tmp/
+
+# Generated Microsoft Store packages (binary, rebuilt with PWABuilder)
+store/package/
