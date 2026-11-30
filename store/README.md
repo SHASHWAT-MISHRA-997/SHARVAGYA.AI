@@ -79,6 +79,10 @@ Features:
 • Country Risk Index and convergence signals computed from recent verified events
 • Alerts and saved watchlists for the places and event types you follow
 • One-click links to the official source and the exact location in Google Maps
+• Daily briefing of the last 24 hours, with every point linked to its official source
+• Country profiles with a 3D globe, UNHCR displacement figures and NASA satellite fire detections
+• Fact check: see what professional fact-checkers have published about a claim
+• Telegram alerts for high and critical events, which you can pause or stop at any time
 • AI assistant that cites its sources and says so when it does not know
 • Assistant memory you control: view, delete or clear what it remembers at any time
 • 27 languages, including 14 Indian languages, with right-to-left support
